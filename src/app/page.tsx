@@ -110,22 +110,66 @@ export default function DashboardPage() {
   });
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Hydration Mount Sync & DB Sync
+  const currentUserRef = React.useRef(currentUser);
+  currentUserRef.current = currentUser;
+  const isAuthenticatedRef = React.useRef(isAuthenticated);
+  isAuthenticatedRef.current = isAuthenticated;
+
+  const syncUsersFromDb = React.useCallback(async () => {
+    try {
+      const res = await fetch(`/api/users?t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.users) && data.users.length > 0) {
+        setUsers((prev) => {
+          const prevStr = JSON.stringify(prev);
+          const nextStr = JSON.stringify(data.users);
+          if (prevStr === nextStr) return prev;
+          try {
+            localStorage.setItem('nb_bgc_users_list', nextStr);
+          } catch (e) {}
+          return data.users;
+        });
+
+        // Keep logged-in session synced if Admin edited/deactivated/removed the active account
+        if (isAuthenticatedRef.current) {
+          const activeId = currentUserRef.current?.id;
+          const dbMatch = data.users.find((u: User) => u.id === activeId);
+          if (!dbMatch || dbMatch.status === 'INACTIVE') {
+            setIsAuthenticated(false);
+            try {
+              localStorage.setItem('nb_bgc_is_authenticated', 'false');
+            } catch (e) {}
+          } else if (JSON.stringify(dbMatch) !== JSON.stringify(currentUserRef.current)) {
+            setCurrentUser(dbMatch);
+            try {
+              localStorage.setItem('nb_bgc_current_user', JSON.stringify(dbMatch));
+            } catch (e) {}
+          }
+        }
+        return data.users as User[];
+      }
+    } catch (err) {
+      console.error('Failed to load users from DB:', err);
+    }
+    return null;
+  }, []);
+
+  // Hydration Mount Sync & Cloud Users Live Sync
   React.useEffect(() => {
     setMounted(true);
-    fetch('/api/users')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.success && Array.isArray(data.users) && data.users.length > 0) {
-          setUsers(data.users);
-          try {
-            localStorage.setItem('nb_bgc_users_list', JSON.stringify(data.users));
-          } catch (e) {}
-        }
-      })
-      .catch((err) => console.error('Failed to load users from DB:', err))
-      .finally(() => setUsersLoaded(true));
-  }, []);
+    syncUsersFromDb().finally(() => setUsersLoaded(true));
+
+    const handleFocus = () => {
+      syncUsersFromDb();
+    };
+    window.addEventListener('focus', handleFocus);
+    const interval = setInterval(syncUsersFromDb, 10000);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      clearInterval(interval);
+    };
+  }, [syncUsersFromDb]);
 
   // Sync session state to localStorage across actions & reloads
   React.useEffect(() => {
@@ -156,40 +200,58 @@ export default function DashboardPage() {
     } catch (e) {}
   }, [users, mounted, usersLoaded]);
 
-  // User Management Handlers (Admin Only) - with persistent DB updates
+  // User Management Handlers (Admin Only) - with persistent Cloud DB updates
   const handleAddUser = async (newUserData: Omit<User, 'id'>) => {
     const id = `user-${Date.now()}`;
-    const createdUser: User = { ...newUserData, id };
+    const createdUser: User = {
+      ...newUserData,
+      id,
+      email: newUserData.email.trim().toLowerCase(),
+    };
     const nextUsers = [...users, createdUser];
     setUsers(nextUsers);
     try {
       localStorage.setItem('nb_bgc_users_list', JSON.stringify(nextUsers));
-      await fetch('/api/users', {
+      const res = await fetch('/api/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'CREATE', user: createdUser }),
       });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.users)) {
+        setUsers(data.users);
+        localStorage.setItem('nb_bgc_users_list', JSON.stringify(data.users));
+      }
     } catch (e) {
       console.error('Failed to persist user creation in DB:', e);
     }
   };
 
   const handleUpdateUser = async (updatedUser: User) => {
-    const nextUsers = users.map((u) => (u.id === updatedUser.id ? updatedUser : u));
+    const normalizedUser: User = {
+      ...updatedUser,
+      email: updatedUser.email.trim().toLowerCase(),
+    };
+    const nextUsers = users.map((u) => (u.id === normalizedUser.id ? normalizedUser : u));
     setUsers(nextUsers);
-    if (currentUser.id === updatedUser.id) {
-      setCurrentUser(updatedUser);
+    if (currentUser.id === normalizedUser.id) {
+      setCurrentUser(normalizedUser);
       try {
-        localStorage.setItem('nb_bgc_current_user', JSON.stringify(updatedUser));
+        localStorage.setItem('nb_bgc_current_user', JSON.stringify(normalizedUser));
       } catch (e) {}
     }
     try {
       localStorage.setItem('nb_bgc_users_list', JSON.stringify(nextUsers));
-      await fetch('/api/users', {
+      const res = await fetch('/api/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'UPDATE', user: updatedUser }),
+        body: JSON.stringify({ action: 'UPDATE', user: normalizedUser }),
       });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.users)) {
+        setUsers(data.users);
+        localStorage.setItem('nb_bgc_users_list', JSON.stringify(data.users));
+      }
     } catch (e) {
       console.error('Failed to persist user update in DB:', e);
     }
@@ -200,11 +262,16 @@ export default function DashboardPage() {
     setUsers(nextUsers);
     try {
       localStorage.setItem('nb_bgc_users_list', JSON.stringify(nextUsers));
-      await fetch('/api/users', {
+      const res = await fetch('/api/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'DELETE', userId }),
       });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.users)) {
+        setUsers(data.users);
+        localStorage.setItem('nb_bgc_users_list', JSON.stringify(data.users));
+      }
     } catch (e) {
       console.error('Failed to persist user deletion in DB:', e);
     }
@@ -395,6 +462,7 @@ export default function DashboardPage() {
           },
           () => {
             syncCandidates();
+            syncUsersFromDb();
           }
         )
         .subscribe();
@@ -1379,19 +1447,11 @@ export default function DashboardPage() {
         availableUsers={users}
         onSubmit={async ({ email, password }) => {
           const cleanEmail = email.trim().toLowerCase();
-          const cleanPrefix = cleanEmail.split('@')[0];
-          const matched = users.find((u) => {
-            const uEmail = u.email.toLowerCase();
-            const uPrefix = uEmail.split('@')[0];
-            const emailMatches =
-              uEmail === cleanEmail ||
-              uPrefix === cleanEmail ||
-              uPrefix === cleanPrefix ||
-              (cleanEmail.includes('dwijen') && u.role === 'ADMIN') ||
-              (cleanEmail.includes('admin') && u.role === 'ADMIN') ||
-              (cleanEmail.includes('comp') && u.role === 'COMPLIANCE_MANAGER') ||
-              (cleanEmail.includes('acc') && u.role === 'ACCOUNT_MANAGER');
-            return emailMatches && u.password === password;
+          // Always pull freshest user list from Cloud DB so any browser/device sees updated credentials
+          const freshUsers = (await syncUsersFromDb()) || users;
+          const matched = freshUsers.find((u) => {
+            const uEmail = u.email.trim().toLowerCase();
+            return uEmail === cleanEmail && u.password === password;
           });
           if (!matched) {
             throw new Error("Invalid email or password. Please verify your credentials.");

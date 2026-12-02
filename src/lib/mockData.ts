@@ -6,7 +6,7 @@ export const MOCK_USERS: User[] = [
     id: 'admin-dwijen',
     name: 'Dwijen (Admin)',
     email: 'dwijen@netbounceplacement.com',
-    password: 'admin123',
+    password: 'dwijen@2002',
     role: 'ADMIN',
     status: 'ACTIVE',
     createdAt: '2026-01-15',
