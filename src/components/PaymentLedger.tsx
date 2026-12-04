@@ -63,8 +63,11 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
   searchQuery,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'DRAFT' | 'SUBMITTED' | 'CLOSED' | 'OVERDUE'>('ALL');
-  const [monthFilter, setMonthFilter] = useState<string>('ALL');
+  // 'CURRENT' = auto-rotating default (current month + current year, e.g. Dec 2026).
+  // 'ALL' = no month filter. Otherwise '01'..'12' filters that month across years.
+  const [monthFilter, setMonthFilter] = useState<string>('CURRENT');
   const [dateFilter, setDateFilter] = useState<string>('');
+  const currentMonthValue = String(new Date().getMonth() + 1).padStart(2, '0');
   const [candidateToDelete, setCandidateToDelete] = useState<CandidateRecord | null>(null);
 
   const scopedCandidates = candidates.filter((cand) => {
@@ -92,11 +95,20 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
     }
 
     // Month / calendar filter on Joining Date (all roles).
+    // Default ('CURRENT') shows only the current month + year, e.g. Dec 2026,
+    // and rotates automatically as months change.
     if (dateFilter) {
       if (getJoiningDate(cand) !== dateFilter) return false;
     } else if (monthFilter !== 'ALL') {
       const joining = getJoiningDate(cand);
-      if (!joining || joining.slice(5, 7) !== monthFilter) return false;
+      if (!joining) return false;
+      if (monthFilter === 'CURRENT') {
+        const now = new Date();
+        const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+        if (joining.slice(5, 7) !== currentMonth) return false;
+      } else if (joining.slice(5, 7) !== monthFilter) {
+        return false;
+      }
     }
 
     if (searchQuery && searchQuery.trim()) {
@@ -140,8 +152,8 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
           <div className="relative">
             <CalendarDays className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
             <select
-              value={monthFilter}
-              onChange={(e) => setMonthFilter(e.target.value)}
+              value={monthFilter === 'CURRENT' ? currentMonthValue : monthFilter}
+              onChange={(e) => setMonthFilter(e.target.value === currentMonthValue ? 'CURRENT' : e.target.value)}
               aria-label="Filter by joining month"
               className="pl-8 pr-7 py-1.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer appearance-none"
             >
