@@ -13,8 +13,29 @@ import {
   Edit3,
   Trash2,
   Paperclip,
+  CalendarDays,
+  X,
 } from 'lucide-react';
 import { DeleteCandidateModal } from './DeleteCandidateModal';
+
+const MONTHS = [
+  { value: '01', label: 'January' },
+  { value: '02', label: 'February' },
+  { value: '03', label: 'March' },
+  { value: '04', label: 'April' },
+  { value: '05', label: 'May' },
+  { value: '06', label: 'June' },
+  { value: '07', label: 'July' },
+  { value: '08', label: 'August' },
+  { value: '09', label: 'September' },
+  { value: '10', label: 'October' },
+  { value: '11', label: 'November' },
+  { value: '12', label: 'December' },
+] as const;
+
+/** Joining date used for month/calendar filtering (YYYY-MM-DD or empty). */
+const getJoiningDate = (cand: CandidateRecord): string =>
+  cand.joiningDateEndClient || cand.joiningDateCompany || '';
 
 interface PaymentLedgerProps {
   candidates: CandidateRecord[];
@@ -42,6 +63,8 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
   searchQuery,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'DRAFT' | 'SUBMITTED' | 'CLOSED' | 'OVERDUE'>('ALL');
+  const [monthFilter, setMonthFilter] = useState<string>('ALL');
+  const [dateFilter, setDateFilter] = useState<string>('');
   const [candidateToDelete, setCandidateToDelete] = useState<CandidateRecord | null>(null);
 
   const scopedCandidates = candidates.filter((cand) => {
@@ -66,6 +89,14 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
       if (!hasOverdue) return false;
     } else if (statusFilter !== 'ALL') {
       if (cand.status !== statusFilter) return false;
+    }
+
+    // Month / calendar filter on Joining Date (all roles).
+    if (dateFilter) {
+      if (getJoiningDate(cand) !== dateFilter) return false;
+    } else if (monthFilter !== 'ALL') {
+      const joining = getJoiningDate(cand);
+      if (!joining || joining.slice(5, 7) !== monthFilter) return false;
     }
 
     if (searchQuery && searchQuery.trim()) {
@@ -102,6 +133,41 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                 ? 'Compliance View (Exact 20 BGC Record Fields + Verification Status)'
                 : 'Master System Ledger (All roles and lifecycle stages)'}
           </p>
+        </div>
+
+        {/* Month + Calendar Filters (Joining Date, all roles) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <CalendarDays className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+            <select
+              value={monthFilter}
+              onChange={(e) => setMonthFilter(e.target.value)}
+              aria-label="Filter by joining month"
+              className="pl-8 pr-7 py-1.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer appearance-none"
+            >
+              <option value="ALL">All Months</option>
+              {MONTHS.map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+            </select>
+          </div>
+          <input
+            type="date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            aria-label="Filter by joining date"
+            className="px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer"
+          />
+          {(dateFilter || monthFilter !== 'ALL') && (
+            <button
+              type="button"
+              onClick={() => { setDateFilter(''); setMonthFilter('ALL'); }}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            >
+              <X className="w-3 h-3" />
+              Clear
+            </button>
+          )}
         </div>
 
         {/* Filter Pills */}
