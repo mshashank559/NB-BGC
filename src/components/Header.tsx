@@ -38,7 +38,7 @@ export const Header: React.FC<HeaderProps> = ({
           Welcome, <span className="text-blue-600 font-extrabold">{cleanName}</span>
         </h1>
         <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-50/70 backdrop-blur-md text-blue-700 font-semibold border border-blue-200/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9)]">
-          {userRole === 'ADMIN' ? 'Admin Workspace' : userRole === 'COMPLIANCE_MANAGER' ? 'Compliance Desk' : 'Accounts Desk'}
+          {userRole === 'ADMIN' ? 'Admin Workspace' : userRole === 'COMPLIANCE_MANAGER' ? 'Compliance Desk' : userRole === 'MARKETING_MANAGER' ? 'Marketing Desk' : 'Accounts Desk'}
         </span>
       </div>
 

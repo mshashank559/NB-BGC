@@ -14,6 +14,7 @@ import {
   Shield,
   ShieldCheck,
   CreditCard,
+  Megaphone,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
@@ -239,7 +240,7 @@ export const UserModal: React.FC<UserModalProps> = ({
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
               System Role & Desk Permission *
             </label>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {/* Admin */}
               <button
                 type="button"
@@ -294,6 +295,25 @@ export const UserModal: React.FC<UserModalProps> = ({
                 </div>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 block font-medium">
                   Collection Hub
+                </span>
+              </button>
+
+              {/* Marketing Manager */}
+              <button
+                type="button"
+                onClick={() => setRole('MARKETING_MANAGER')}
+                className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                  role === 'MARKETING_MANAGER'
+                    ? 'bg-cyan-50 dark:bg-cyan-950/60 border-cyan-600 text-cyan-900 dark:text-cyan-200 shadow-sm ring-2 ring-cyan-500/20'
+                    : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-extrabold text-xs">
+                  <Megaphone className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+                  <span>Marketing Mgr</span>
+                </div>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 block font-medium">
+                  PO Intake Desk
                 </span>
               </button>
             </div>

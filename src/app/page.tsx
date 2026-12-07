@@ -26,6 +26,8 @@ import { ReportsModal } from '../components/ReportsModal';
 import { LoginScreen } from '@/components/ui/login-form';
 import { UserManagement } from '../components/UserManagement';
 import { UserModal } from '../components/UserModal';
+import { MarketingManagerHub } from '../components/po/MarketingManagerHub';
+import { PoRecordsDesk } from '../components/po/PoRecordsDesk';
 import { supabase } from '@/lib/supabaseClient';
 
 import {
@@ -38,6 +40,7 @@ import {
   ReminderLog,
   JoiningDateReminder,
   DeductionRecord,
+  PoPlacementRecord,
 } from '../types';
 import { MOCK_USERS, getInitialCandidates } from '../lib/mockData';
 import {
@@ -493,6 +496,163 @@ export default function DashboardPage() {
 
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
 
+  // ===================================================================
+  // Marketing Manager — PO Placement Intake Records (Cloud Synced)
+  // ===================================================================
+  const [poRecords, setPoRecords] = useState<PoPlacementRecord[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('nb_bgc_po_records_list');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {}
+    }
+    return [];
+  });
+
+  const persistPoRecords = async (next: PoPlacementRecord[]) => {
+    setPoRecords(next);
+    try {
+      localStorage.setItem('nb_bgc_po_records_list', JSON.stringify(next));
+    } catch (e) {}
+    try {
+      await fetch('/api/po-records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ poRecords: next }),
+      });
+    } catch (e) {
+      console.error('Failed to persist PO records:', e);
+    }
+  };
+
+  // Real-Time Live Sync: 3-sec polling + window focus (po_records pipeline)
+  React.useEffect(() => {
+    let isSubscribed = true;
+
+    const syncPoRecords = () => {
+      const scopeParam =
+        currentUserRef.current?.role === 'MARKETING_MANAGER'
+          ? `?scopeUserId=${encodeURIComponent(currentUserRef.current.id)}`
+          : '';
+      fetch(`/api/po-records${scopeParam}`, { cache: 'no-store' })
+        .then((res) => res.json())
+        .then((data) => {
+          if (!isSubscribed) return;
+          if (data?.success && Array.isArray(data.poRecords)) {
+            setPoRecords((prev) => {
+              const prevStr = JSON.stringify(prev);
+              const nextStr = JSON.stringify(data.poRecords);
+              if (prevStr === nextStr) return prev;
+              try {
+                localStorage.setItem('nb_bgc_po_records_list', nextStr);
+              } catch (e) {}
+              return data.poRecords;
+            });
+          }
+        })
+        .catch((err) => console.error('PO records sync error:', err));
+    };
+
+    syncPoRecords();
+    const interval = setInterval(syncPoRecords, 3000);
+    window.addEventListener('focus', syncPoRecords);
+
+    return () => {
+      isSubscribed = false;
+      clearInterval(interval);
+      window.removeEventListener('focus', syncPoRecords);
+    };
+  }, []);
+
+  // Client-side isolation (belt & suspenders over the server-side scoping)
+  const scopedPoRecords = useMemo(() => {
+    if (currentUser.role === 'MARKETING_MANAGER') {
+      return poRecords.filter((r) => r.marketingManagerId === currentUser.id);
+    }
+    return poRecords;
+  }, [poRecords, currentUser.role, currentUser.id]);
+
+  // Stage 1: MM creates a PO record (flows to Compliance + Accounts instantly via polling sync)
+  const handleCreatePoRecord = async (draft: PoPlacementRecord) => {
+    await persistPoRecords([draft, ...poRecords]);
+    const newAudit: AuditEntry = {
+      id: `aud-${Date.now()}`,
+      candidateId: draft.id,
+      candidateName: draft.candidateName,
+      field: 'PO Record Created',
+      oldValue: '-',
+      newValue: `PO intake by ${draft.marketingManagerName} | TL: ${draft.teamLeadName}`,
+      remark: `Marketing Manager ${currentUser.name} created PO record for ${draft.candidateName}.`,
+      userId: currentUser.id,
+      userName: currentUser.name,
+      roleAtTime: currentUser.role,
+      createdAt: new Date().toISOString(),
+    };
+    setAuditEntries((prev) => [newAudit, ...prev]);
+  };
+
+  // Stage 1 (edit): MM updates a PO record — Compliance sees yellow field highlights
+  const handleUpdatePoRecord = async (
+    draft: PoPlacementRecord,
+    changedFieldKeys: string[]
+  ) => {
+    const nowIso = new Date().toISOString();
+    const updated: PoPlacementRecord = {
+      ...draft,
+      updatedByMarketingAt: nowIso,
+      changedFieldsByMarketing: changedFieldKeys,
+    };
+    await persistPoRecords(poRecords.map((r) => (r.id === draft.id ? updated : r)));
+    const newAudit: AuditEntry = {
+      id: `aud-${Date.now()}`,
+      candidateId: draft.id,
+      candidateName: draft.candidateName,
+      field: 'PO Record Updated',
+      oldValue: '-',
+      newValue: changedFieldKeys.join(', ') || 'documents replaced',
+      remark: `Marketing Manager ${currentUser.name} updated PO record for ${draft.candidateName}. Fields: ${changedFieldKeys.join(', ') || 'files'}.`,
+      userId: currentUser.id,
+      userName: currentUser.name,
+      roleAtTime: currentUser.role,
+      createdAt: nowIso,
+    };
+    setAuditEntries((prev) => [newAudit, ...prev]);
+  };
+
+  // Stage 2 (bidirectional): Compliance / Admin updates date_of_joining — syncs to MM + Accounts
+  const handleUpdatePoJoiningDate = async (recordId: string, joiningDate: string | undefined) => {
+    const nowIso = new Date().toISOString();
+    await persistPoRecords(
+      poRecords.map((r) => {
+        if (r.id !== recordId) return r;
+        const entry = {
+          logId: `poa-${Date.now().toString(36)}-joining`,
+          poId: r.id,
+          actorUserId: currentUser.id,
+          actorName: currentUser.name,
+          actorRole: currentUser.role,
+          actionType: 'UPDATE_JOINING_DATE' as const,
+          fieldChanged: 'dateOfJoining',
+          oldValue: r.dateOfJoining || '',
+          newValue: joiningDate || '',
+          timestamp: nowIso,
+        };
+        return {
+          ...r,
+          dateOfJoining: joiningDate,
+          joiningDateUpdatedBy: currentUser.name,
+          joiningDateUpdatedAt: nowIso,
+          version: r.version + 1,
+          updatedAt: nowIso,
+          auditTrail: [...r.auditTrail, entry],
+        };
+      })
+    );
+  };
+
   // Modals Visibility
   const [isNewPoModalOpen, setIsNewPoModalOpen] = useState(false);
   const [isCandidateDetailModalOpen, setIsCandidateDetailModalOpen] = useState(false);
@@ -519,7 +679,9 @@ export default function DashboardPage() {
   const handleRoleChange = (role: UserRole) => {
     const user = users.find((u) => u.role === role) || users[0];
     setCurrentUser(user);
-    if (role !== 'ADMIN' && currentTab === 'users') {
+    if (role === 'MARKETING_MANAGER') {
+      setCurrentTab('po-hub');
+    } else if (role !== 'ADMIN' && currentTab === 'users') {
       setCurrentTab('overview');
     }
   };
@@ -1461,6 +1623,9 @@ export default function DashboardPage() {
           }
           setCurrentUser(matched);
           setIsAuthenticated(true);
+          if (matched.role === 'MARKETING_MANAGER') {
+            setCurrentTab('po-hub');
+          }
           try {
             localStorage.setItem('nb_bgc_is_authenticated', 'true');
             localStorage.setItem('nb_bgc_current_user', JSON.stringify(matched));
@@ -1549,8 +1714,8 @@ export default function DashboardPage() {
 
             {/* Content Canvas */}
             <main className="flex-1 p-6 space-y-6">
-              {/* Active Joining Date Reminders Alert Banner (Hidden on User Management) */}
-              {currentTab !== 'users' && activeJoiningReminders.length > 0 && (
+              {/* Active Joining Date Reminders Alert Banner (Hidden on User Management & MM Desk) */}
+              {currentTab !== 'users' && currentUser.role !== 'MARKETING_MANAGER' && activeJoiningReminders.length > 0 && (
                 <div className="bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent border border-amber-300 dark:border-amber-500/40 rounded-2xl p-4 shadow-xs">
                   <div className="flex items-center justify-between mb-2.5">
                     <div className="flex items-center gap-2">
@@ -1595,8 +1760,8 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {/* Top 4 Bento KPI Metric Cards (Hidden on User Management) */}
-              {currentTab !== 'users' && (
+              {/* Top 4 Bento KPI Metric Cards (Hidden on User Management & MM Desk) */}
+              {currentTab !== 'users' && currentUser.role !== 'MARKETING_MANAGER' && (
                 <MetricCards
                   totalPayable={totalPayable}
                   totalCollected={totalCollected}
@@ -1610,7 +1775,36 @@ export default function DashboardPage() {
 
             {/* Middle Section: Genie-Effect Animated Panels */}
             <AnimatePresence mode="wait">
-              {currentTab === 'users' && currentUser.role === 'ADMIN' ? (
+              {currentUser.role === 'MARKETING_MANAGER' ? (
+                <motion.div
+                  key="mm-po-hub-panel"
+                  initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 260, damping: 22 } }}
+                  exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
+                  className="w-full"
+                >
+                  <MarketingManagerHub
+                    currentUser={currentUser}
+                    poRecords={scopedPoRecords}
+                    onCreateRecord={handleCreatePoRecord}
+                    onUpdateRecord={handleUpdatePoRecord}
+                  />
+                </motion.div>
+              ) : currentTab === 'po-records' ? (
+                <motion.div
+                  key="po-records-desk-panel"
+                  initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 260, damping: 22 } }}
+                  exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
+                  className="w-full"
+                >
+                  <PoRecordsDesk
+                    currentUser={currentUser}
+                    poRecords={scopedPoRecords}
+                    onUpdateJoiningDate={handleUpdatePoJoiningDate}
+                  />
+                </motion.div>
+              ) : currentTab === 'users' && currentUser.role === 'ADMIN' ? (
                 <motion.div
                   key="users-genie-panel"
                   initial={{

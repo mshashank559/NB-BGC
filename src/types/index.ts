@@ -1,4 +1,8 @@
-export type UserRole = 'ADMIN' | 'COMPLIANCE_MANAGER' | 'ACCOUNT_MANAGER';
+export type UserRole =
+  | 'ADMIN'
+  | 'COMPLIANCE_MANAGER'
+  | 'ACCOUNT_MANAGER'
+  | 'MARKETING_MANAGER';
 
 export type CandidateStatus = 'DRAFT' | 'SUBMITTED' | 'CLOSED';
 
@@ -252,3 +256,92 @@ export interface InvoiceRecord {
   mcpRef?: string;
 }
 
+
+// =====================================================================
+// Marketing Manager — PO Placement Intake Module (Non-Financial)
+// =====================================================================
+
+export type W2EmploymentType = 'W2-Internal' | 'W2-Vendor' | 'C2C' | '1099';
+
+export type PoDocumentType = 'placed_resume' | 'offer_letter';
+
+/** A previous version of an uploaded document (kept on every replacement). */
+export interface PoDocumentVersion {
+  docType: PoDocumentType;
+  version: number;
+  fileName: string;
+  fileType: string;
+  uploadedAt: string; // ISO 8601 UTC
+  uploadedByName: string;
+  uploadedByRole: UserRole;
+  dataUrl: string; // Base64 data URL snapshot of the archived file
+}
+
+/** Immutable audit log entry for a PO record change. */
+export interface PoAuditLogEntry {
+  logId: string;
+  poId: string;
+  actorUserId: string;
+  actorName: string;
+  actorRole: UserRole;
+  actionType: 'CREATE' | 'UPDATE_FIELD' | 'REPLACE_FILE' | 'UPDATE_JOINING_DATE';
+  fieldChanged: string;
+  oldValue: string;
+  newValue: string;
+  timestamp: string; // ISO 8601 UTC
+}
+
+/**
+ * A single PO placement record captured by the Marketing Manager.
+ * Strictly non-financial: no billing rates, no payment terms.
+ */
+export interface PoPlacementRecord {
+  id: string;
+  version: number; // Optimistic-locking column (incremented on every save)
+
+  // Ownership / isolation
+  marketingManagerId: string; // users.id of the owning MM (Shilp / Rudra)
+  marketingManagerName: string;
+
+  // 1. Candidate
+  candidateName: string;
+  // 2-4. People (manually typed, no system memory per product decision)
+  seniorRecruiterName: string;
+  recruiterName: string;
+  teamLeadName: string;
+  // 5. Employment type
+  w2Name: W2EmploymentType;
+  // 6-8. Placement context
+  technology: string;
+  rolePlaced: string;
+  university: string;
+  // 9-11. Dates (YYYY-MM-DD)
+  dateOfEnrollment: string;
+  dateOfPlacement: string;
+  dateOfJoining?: string; // Optional; editable by MM + Compliance only
+  // 12-13. Contact
+  contactNumber: string;
+  personalEmail: string;
+  // 14-15. Documents (active file = latest version)
+  placedResumeName: string;
+  placedResumeType: string;
+  placedResumeDataUrl: string;
+  offerLetterName: string;
+  offerLetterType: string;
+  offerLetterDataUrl: string;
+
+  // Version history of replaced documents (archived copies)
+  documentVersions: PoDocumentVersion[];
+
+  // Embedded immutable audit trail
+  auditTrail: PoAuditLogEntry[];
+
+  // Cross-dashboard sync metadata
+  updatedByMarketingAt?: string; // Last time MM edited post-creation
+  changedFieldsByMarketing: string[]; // Field keys changed in the last MM edit (Compliance highlight)
+  joiningDateUpdatedBy?: string; // Name of Compliance/Admin who last set joining date
+  joiningDateUpdatedAt?: string;
+
+  createdAt: string;
+  updatedAt: string;
+}

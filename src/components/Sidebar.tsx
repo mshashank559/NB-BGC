@@ -12,6 +12,8 @@ import {
   Moon,
   History,
   Users,
+  Megaphone,
+  FileStack,
 } from 'lucide-react';
 import { UserRole } from '../types';
 
@@ -45,6 +47,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ? 'collection'
       : currentTab === 'users'
       ? 'users'
+      : currentTab === 'po-hub'
+      ? 'pohub'
+      : currentTab === 'po-records'
+      ? 'porecords'
       : 'overview';
   const prevKeyRef = useRef(activeKey);
   const isFirstRender = useRef(true);
@@ -53,6 +59,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const overviewRef = useRef<HTMLButtonElement>(null);
   const collectionRef = useRef<HTMLButtonElement>(null);
   const usersRef = useRef<HTMLButtonElement>(null);
+  const poHubRef = useRef<HTMLButtonElement>(null);
+  const poRecordsRef = useRef<HTMLButtonElement>(null);
 
   const [coords, setCoords] = useState<{
     [key: string]: { top: number; height: number; left: number; width: number };
@@ -60,6 +68,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     overview: { top: 0, height: 44, left: 0, width: 212 },
     collection: { top: 50, height: 44, left: 0, width: 212 },
     users: { top: 100, height: 44, left: 0, width: 212 },
+    pohub: { top: 0, height: 44, left: 0, width: 212 },
+    porecords: { top: 50, height: 44, left: 0, width: 212 },
   });
 
   const updateMeasurements = () => {
@@ -87,6 +97,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (usersRef.current) {
       const r = usersRef.current.getBoundingClientRect();
       updated.users = {
+        top: r.top - navRect.top,
+        height: r.height,
+        left: r.left - navRect.left,
+        width: r.width,
+      };
+    }
+    if (poHubRef.current) {
+      const r = poHubRef.current.getBoundingClientRect();
+      updated.pohub = {
+        top: r.top - navRect.top,
+        height: r.height,
+        left: r.left - navRect.left,
+        width: r.width,
+      };
+    }
+    if (poRecordsRef.current) {
+      const r = poRecordsRef.current.getBoundingClientRect();
+      updated.porecords = {
         top: r.top - navRect.top,
         height: r.height,
         left: r.left - navRect.left,
@@ -154,96 +182,136 @@ export const Sidebar: React.FC<SidebarProps> = ({
             />
           )}
 
-          {/* 1. Home / Living Dashboard */}
-          <button
-            ref={overviewRef}
-            onClick={() => onSelectTab('overview')}
-            title="Living Dashboard"
-            className={`relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-colors duration-200 ${
-              activeKey === 'overview'
-                ? 'text-[#111B45] font-bold'
-                : 'text-slate-300 hover:text-white hover:bg-white/10 font-medium'
-            }`}
-          >
-            <LayoutDashboard className="w-5 h-5 flex-shrink-0" />
-            <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
-              Living Dashboard
-            </span>
-          </button>
+          {userRole === 'MARKETING_MANAGER' ? (
+            <>
+              {/* Marketing Manager: dedicated PO Intake desk (isolated view) */}
+              <button
+                ref={poHubRef}
+                onClick={() => onSelectTab('po-hub')}
+                title="PO Management — Placement Intake Desk"
+                className={`relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-colors duration-200 ${
+                  activeKey === 'pohub'
+                    ? 'text-[#111B45] font-bold'
+                    : 'text-slate-300 hover:text-white hover:bg-white/10 font-medium'
+                }`}
+              >
+                <Megaphone className="w-5 h-5 flex-shrink-0" />
+                <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+                  PO Management
+                </span>
+              </button>
+            </>
+          ) : (
+            <>
+              {/* 1. Home / Living Dashboard */}
+              <button
+                ref={overviewRef}
+                onClick={() => onSelectTab('overview')}
+                title="Living Dashboard"
+                className={`relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-colors duration-200 ${
+                  activeKey === 'overview'
+                    ? 'text-[#111B45] font-bold'
+                    : 'text-slate-300 hover:text-white hover:bg-white/10 font-medium'
+                }`}
+              >
+                <LayoutDashboard className="w-5 h-5 flex-shrink-0" />
+                <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+                  Living Dashboard
+                </span>
+              </button>
 
-          {/* 2. Grid / Collection Hub */}
-          <button
-            ref={collectionRef}
-            onClick={() => onSelectTab('collection')}
-            title="Collection Hub"
-            className={`relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-colors duration-200 ${
-              activeKey === 'collection'
-                ? 'text-[#111B45] font-bold'
-                : 'text-slate-300 hover:text-white hover:bg-white/10 font-medium'
-            }`}
-          >
-            <LayoutGrid className="w-5 h-5 flex-shrink-0" />
-            <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
-              Collection Hub
-            </span>
-          </button>
+              {/* 2. Grid / Collection Hub */}
+              <button
+                ref={collectionRef}
+                onClick={() => onSelectTab('collection')}
+                title="Collection Hub"
+                className={`relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-colors duration-200 ${
+                  activeKey === 'collection'
+                    ? 'text-[#111B45] font-bold'
+                    : 'text-slate-300 hover:text-white hover:bg-white/10 font-medium'
+                }`}
+              >
+                <LayoutGrid className="w-5 h-5 flex-shrink-0" />
+                <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+                  Collection Hub
+                </span>
+              </button>
 
-          {/* Admin Exclusive: User Management */}
-          {userRole === 'ADMIN' && (
-            <button
-              ref={usersRef}
-              onClick={() => onSelectTab('users')}
-              title="User Management & RBAC Access"
-              className={`relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-colors duration-200 ${
-                activeKey === 'users'
-                  ? 'text-[#111B45] font-bold'
-                  : 'text-slate-300 hover:text-white hover:bg-white/10 font-medium'
-              }`}
-            >
-              <Users className="w-5 h-5 flex-shrink-0" />
-              <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
-                User Management
-              </span>
-            </button>
+              {/* PO Records Desk: Marketing intake visible to Compliance / Accounts / Admin */}
+              <button
+                ref={poRecordsRef}
+                onClick={() => onSelectTab('po-records')}
+                title="PO Records — Marketing Placement Intake"
+                className={`relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-colors duration-200 ${
+                  activeKey === 'porecords'
+                    ? 'text-[#111B45] font-bold'
+                    : 'text-slate-300 hover:text-white hover:bg-white/10 font-medium'
+                }`}
+              >
+                <FileStack className="w-5 h-5 flex-shrink-0" />
+                <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+                  PO Records
+                </span>
+              </button>
+
+              {/* Admin Exclusive: User Management */}
+              {userRole === 'ADMIN' && (
+                <button
+                  ref={usersRef}
+                  onClick={() => onSelectTab('users')}
+                  title="User Management & RBAC Access"
+                  className={`relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-colors duration-200 ${
+                    activeKey === 'users'
+                      ? 'text-[#111B45] font-bold'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10 font-medium'
+                  }`}
+                >
+                  <Users className="w-5 h-5 flex-shrink-0" />
+                  <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+                    User Management
+                  </span>
+                </button>
+              )}
+
+              {/* 3. Form Button: BGC Form for Compliance, PO Detail Form for Admin (Hidden from Accountant) */}
+              {userRole !== 'ACCOUNT_MANAGER' && (
+                <button
+                  onClick={onOpenNewPoModal}
+                  title={userRole === 'COMPLIANCE_MANAGER' ? 'Create New BGC Form' : 'Create New PO Form'}
+                  className="relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-all duration-200 text-slate-300 hover:text-white hover:bg-white/10 font-medium cursor-pointer"
+                >
+                  <Sparkles className="w-5 h-5 flex-shrink-0 text-amber-300" />
+                  <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+                    {userRole === 'COMPLIANCE_MANAGER' ? 'BGC Form' : 'PO Detail Form'}
+                  </span>
+                </button>
+              )}
+
+              {/* 4. Shield / Compliance & Reports */}
+              <button
+                onClick={onOpenReportsModal}
+                title="Compliance & Reports"
+                className="relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-all duration-200 text-slate-300 hover:text-white hover:bg-white/10 font-medium cursor-pointer"
+              >
+                <ShieldCheck className="w-5 h-5 flex-shrink-0" />
+                <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+                  Reports & BGC
+                </span>
+              </button>
+
+              {/* 5. Audit Trail */}
+              <button
+                onClick={onOpenAuditModal}
+                title="System Audit Trail & History"
+                className="relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-all duration-200 text-slate-300 hover:text-white hover:bg-white/10 font-medium cursor-pointer"
+              >
+                <History className="w-5 h-5 flex-shrink-0 text-cyan-400" />
+                <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+                  Audit Trail
+                </span>
+              </button>
+            </>
           )}
-
-          {/* 3. Form Button: BGC Form for Compliance, PO Detail Form for Admin (Hidden from Accountant) */}
-          {userRole !== 'ACCOUNT_MANAGER' && (
-            <button
-              onClick={onOpenNewPoModal}
-              title={userRole === 'COMPLIANCE_MANAGER' ? 'Create New BGC Form' : 'Create New PO Form'}
-              className="relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-all duration-200 text-slate-300 hover:text-white hover:bg-white/10 font-medium cursor-pointer"
-            >
-              <Sparkles className="w-5 h-5 flex-shrink-0 text-amber-300" />
-              <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
-                {userRole === 'COMPLIANCE_MANAGER' ? 'BGC Form' : 'PO Detail Form'}
-              </span>
-            </button>
-          )}
-
-          {/* 4. Shield / Compliance & Reports */}
-          <button
-            onClick={onOpenReportsModal}
-            title="Compliance & Reports"
-            className="relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-all duration-200 text-slate-300 hover:text-white hover:bg-white/10 font-medium cursor-pointer"
-          >
-            <ShieldCheck className="w-5 h-5 flex-shrink-0" />
-            <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
-              Reports & BGC
-            </span>
-          </button>
-
-          {/* 5. Audit Trail */}
-          <button
-            onClick={onOpenAuditModal}
-            title="System Audit Trail & History"
-            className="relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-all duration-200 text-slate-300 hover:text-white hover:bg-white/10 font-medium cursor-pointer"
-          >
-            <History className="w-5 h-5 flex-shrink-0 text-cyan-400" />
-            <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
-              Audit Trail
-            </span>
-          </button>
         </div>
       </div>
 
