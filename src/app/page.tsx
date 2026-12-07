@@ -27,7 +27,6 @@ import { LoginScreen } from '@/components/ui/login-form';
 import { UserManagement } from '../components/UserManagement';
 import { UserModal } from '../components/UserModal';
 import { MarketingManagerHub } from '../components/po/MarketingManagerHub';
-import { PoRecordsDesk } from '../components/po/PoRecordsDesk';
 import { supabase } from '@/lib/supabaseClient';
 
 import {
@@ -606,6 +605,12 @@ export default function DashboardPage() {
       changedFieldsByMarketing: changedFieldKeys,
     };
     await persistPoRecords(poRecords.map((r) => (r.id === draft.id ? updated : r)));
+    // Keep the Collection Hub mirror in sync if this record was already handed off
+    if (updated.submittedToAccountsAt) {
+      await updateAndPersistCandidates((prev) =>
+        prev.map((c) => (c.poRecordId === draft.id ? buildPoMirrorCandidate(updated, c) : c))
+      );
+    }
     const newAudit: AuditEntry = {
       id: `aud-${Date.now()}`,
       candidateId: draft.id,
@@ -622,35 +627,155 @@ export default function DashboardPage() {
     setAuditEntries((prev) => [newAudit, ...prev]);
   };
 
-  // Stage 2 (bidirectional): Compliance / Admin updates date_of_joining — syncs to MM + Accounts
-  const handleUpdatePoJoiningDate = async (recordId: string, joiningDate: string | undefined) => {
+  // ===================================================================
+  // PO Intake → Collection Hub Mirror (MM "Send to Accounts" handoff).
+  // A PO record reaches Compliance & Accounts ONLY when the MM presses
+  // "Send to Accounts". The mirror appears as a prefilled candidate row in
+  // the Collection Hub; the rest of the lifecycle stays unchanged.
+  // ===================================================================
+  const poMirrorCandidateId = (poRecordId: string) => `po-${poRecordId}`;
+
+  const buildPoMirrorCandidate = (
+    record: PoPlacementRecord,
+    existing?: CandidateRecord
+  ): CandidateRecord => {
     const nowIso = new Date().toISOString();
-    await persistPoRecords(
-      poRecords.map((r) => {
-        if (r.id !== recordId) return r;
-        const entry = {
-          logId: `poa-${Date.now().toString(36)}-joining`,
-          poId: r.id,
+    const poMonth = record.dateOfPlacement
+      ? new Date(`${record.dateOfPlacement}T00:00:00`).toLocaleString('en-US', {
+          month: 'long',
+          year: 'numeric',
+        })
+      : 'November 2026';
+
+    // Fields the MM filled — these are the "prefilled" values for Compliance & Accounts
+    const intakeFields = {
+      candidateName: record.candidateName,
+      personalEmail: record.personalEmail,
+      personalPhone: record.contactNumber,
+      teamLead: record.teamLeadName,
+      seniorRecruiter: record.seniorRecruiterName,
+      salesPerson: record.recruiterName,
+      manager: record.marketingManagerName,
+      jobRole: record.rolePlaced,
+      poMonth,
+      joiningDateEndClient: record.dateOfJoining || existing?.joiningDateEndClient || '',
+      poRecordId: record.id,
+      poIntakeW2: record.w2Name,
+      poIntakeTechnology: record.technology,
+      poIntakeUniversity: record.university,
+      poIntakeDateOfEnrollment: record.dateOfEnrollment,
+      poIntakeDateOfPlacement: record.dateOfPlacement,
+      poIntakeResumeName: record.placedResumeName,
+      poIntakeOfferLetterName: record.offerLetterName,
+      poIntakeMarketingManager: record.marketingManagerName,
+    };
+
+    // Refresh only the marketing intake fields — never overwrite compliance/accounts work
+    if (existing) {
+      return {
+        ...existing,
+        ...intakeFields,
+        updatedAt: nowIso,
+      };
+    }
+
+    return {
+      id: poMirrorCandidateId(record.id),
+      ...intakeFields,
+      endClient: '',
+      annualIncome: 0,
+      upfrontAmount: 0,
+      bgcOfferStatus: 'INITIATED',
+      bgcPaymentStatus: 'PENDING',
+      poType: '1 st',
+      bgcOfferAmount: 0,
+      finalAgreedPaymentCondition: 'Awaiting Accounts — payment terms to be defined by Accounts team.',
+      numberOfInstallments: 0,
+      remarks: `PO intake sent by Marketing Manager ${record.marketingManagerName}. Candidate & placement fields prefilled — Compliance & Accounts to complete BGC, client and payment details.`,
+      status: 'SUBMITTED',
+      createdBy: record.marketingManagerId,
+      createdByName: record.marketingManagerName,
+      submittedAt: record.submittedToAccountsAt || nowIso,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+  };
+
+  // Stage 1.5: MM presses "Send to Accounts" — record appears in the Collection Hub
+  const handleSendPoToAccounts = async (recordId: string) => {
+    const nowIso = new Date().toISOString();
+    const target = poRecords.find((r) => r.id === recordId);
+    if (!target || target.submittedToAccountsAt) return;
+
+    const sent: PoPlacementRecord = {
+      ...target,
+      submittedToAccountsAt: nowIso,
+      submittedByMarketingName: currentUser.name,
+      version: target.version + 1,
+      updatedAt: nowIso,
+      auditTrail: [
+        ...target.auditTrail,
+        {
+          logId: `poa-${Date.now().toString(36)}-send`,
+          poId: target.id,
           actorUserId: currentUser.id,
           actorName: currentUser.name,
           actorRole: currentUser.role,
-          actionType: 'UPDATE_JOINING_DATE' as const,
-          fieldChanged: 'dateOfJoining',
-          oldValue: r.dateOfJoining || '',
-          newValue: joiningDate || '',
+          actionType: 'SENT_TO_ACCOUNTS' as const,
+          fieldChanged: '__handoff__',
+          oldValue: 'Marketing Desk (not shared)',
+          newValue: 'Sent to Collection Hub',
           timestamp: nowIso,
-        };
-        return {
-          ...r,
-          dateOfJoining: joiningDate,
-          joiningDateUpdatedBy: currentUser.name,
-          joiningDateUpdatedAt: nowIso,
-          version: r.version + 1,
-          updatedAt: nowIso,
-          auditTrail: [...r.auditTrail, entry],
-        };
-      })
-    );
+        },
+      ],
+    };
+    await persistPoRecords(poRecords.map((r) => (r.id === recordId ? sent : r)));
+
+    await updateAndPersistCandidates((prev) => {
+      const mirrorId = poMirrorCandidateId(recordId);
+      const existing = prev.find((c) => c.id === mirrorId);
+      if (existing) {
+        return prev.map((c) => (c.id === mirrorId ? buildPoMirrorCandidate(sent, c) : c));
+      }
+      return [buildPoMirrorCandidate(sent), ...prev];
+    });
+
+    const newAudit: AuditEntry = {
+      id: `aud-${Date.now().toString(36)}`,
+      candidateId: target.id,
+      candidateName: target.candidateName,
+      field: 'PO Record Sent to Accounts',
+      oldValue: 'Marketing Desk (not shared)',
+      newValue: 'Collection Hub (Compliance + Accounts)',
+      remark: `Marketing Manager ${currentUser.name} sent the PO record for ${target.candidateName} to the Collection Hub. Non-financial fields are prefilled for Compliance & Accounts.`,
+      userId: currentUser.id,
+      userName: currentUser.name,
+      roleAtTime: currentUser.role,
+      createdAt: nowIso,
+    };
+    setAuditEntries((prev) => [newAudit, ...prev]);
+  };
+
+  // MM deletes a PO record — removes the record and its Collection Hub mirror
+  const handleDeletePoRecord = async (recordId: string) => {
+    const target = poRecords.find((r) => r.id === recordId);
+    if (!target) return;
+    await persistPoRecords(poRecords.filter((r) => r.id !== recordId));
+    await updateAndPersistCandidates((prev) => prev.filter((c) => c.poRecordId !== recordId));
+    const newAudit: AuditEntry = {
+      id: `aud-${Date.now().toString(36)}`,
+      candidateId: target.id,
+      candidateName: target.candidateName,
+      field: 'PO Record Deleted',
+      oldValue: `v${target.version} | TL: ${target.teamLeadName}`,
+      newValue: 'DELETED',
+      remark: `Marketing Manager ${currentUser.name} deleted the PO record for ${target.candidateName} along with its Collection Hub entry.`,
+      userId: currentUser.id,
+      userName: currentUser.name,
+      roleAtTime: currentUser.role,
+      createdAt: new Date().toISOString(),
+    };
+    setAuditEntries((prev) => [newAudit, ...prev]);
   };
 
   // Modals Visibility
@@ -1242,6 +1367,41 @@ export default function DashboardPage() {
       };
     });
 
+    // Two-way sync: if this candidate is a PO intake mirror, push the joining
+    // date back to the source PO record so the Marketing Manager stays in sync.
+    if (cand?.poRecordId) {
+      const poId = cand.poRecordId;
+      const poNowIso = new Date().toISOString();
+      void persistPoRecords(
+        poRecords.map((r) => {
+          if (r.id !== poId) return r;
+          return {
+            ...r,
+            dateOfJoining: newDate,
+            joiningDateUpdatedBy: currentUser.name,
+            joiningDateUpdatedAt: poNowIso,
+            version: r.version + 1,
+            updatedAt: poNowIso,
+            auditTrail: [
+              ...r.auditTrail,
+              {
+                logId: `poa-${Date.now().toString(36)}-joining`,
+                poId: r.id,
+                actorUserId: currentUser.id,
+                actorName: currentUser.name,
+                actorRole: currentUser.role,
+                actionType: 'UPDATE_JOINING_DATE' as const,
+                fieldChanged: 'dateOfJoining',
+                oldValue: r.dateOfJoining || '',
+                newValue: newDate,
+                timestamp: poNowIso,
+              },
+            ],
+          };
+        })
+      );
+    }
+
     // Automatically resolve any active joining date reminder for this candidate
     setJoiningDateReminders((prev) =>
       prev.map((r) =>
@@ -1788,20 +1948,8 @@ export default function DashboardPage() {
                     poRecords={scopedPoRecords}
                     onCreateRecord={handleCreatePoRecord}
                     onUpdateRecord={handleUpdatePoRecord}
-                  />
-                </motion.div>
-              ) : currentTab === 'po-records' ? (
-                <motion.div
-                  key="po-records-desk-panel"
-                  initial={{ opacity: 0, scale: 0.95, y: 12 }}
-                  animate={{ opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 260, damping: 22 } }}
-                  exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
-                  className="w-full"
-                >
-                  <PoRecordsDesk
-                    currentUser={currentUser}
-                    poRecords={scopedPoRecords}
-                    onUpdateJoiningDate={handleUpdatePoJoiningDate}
+                    onDeleteRecord={handleDeletePoRecord}
+                    onSendToAccounts={handleSendPoToAccounts}
                   />
                 </motion.div>
               ) : currentTab === 'users' && currentUser.role === 'ADMIN' ? (

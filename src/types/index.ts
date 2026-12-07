@@ -168,6 +168,18 @@ export interface CandidateRecord {
   referralBonusAllocated?: number;
   referralBonusRemaining?: number;
   deductions?: DeductionRecord[];
+
+  // PO Intake Mirror (auto-created in Collection Hub when a Marketing Manager
+  // sends a PO record). Non-financial fields are prefilled from the PO record.
+  poRecordId?: string;
+  poIntakeW2?: string;
+  poIntakeTechnology?: string;
+  poIntakeUniversity?: string;
+  poIntakeDateOfEnrollment?: string;
+  poIntakeDateOfPlacement?: string;
+  poIntakeResumeName?: string;
+  poIntakeOfferLetterName?: string;
+  poIntakeMarketingManager?: string;
 }
 
 export type DeductionType = 'REFERRAL_BONUS' | 'DISCOUNT' | 'OTHER' | 'SPLIT';
@@ -284,7 +296,12 @@ export interface PoAuditLogEntry {
   actorUserId: string;
   actorName: string;
   actorRole: UserRole;
-  actionType: 'CREATE' | 'UPDATE_FIELD' | 'REPLACE_FILE' | 'UPDATE_JOINING_DATE';
+  actionType:
+    | 'CREATE'
+    | 'UPDATE_FIELD'
+    | 'REPLACE_FILE'
+    | 'UPDATE_JOINING_DATE'
+    | 'SENT_TO_ACCOUNTS';
   fieldChanged: string;
   oldValue: string;
   newValue: string;
@@ -337,6 +354,10 @@ export interface PoPlacementRecord {
   auditTrail: PoAuditLogEntry[];
 
   // Cross-dashboard sync metadata
+  // MM handoff gate: record reaches the Collection Hub (Compliance + Accounts)
+  // ONLY after the Marketing Manager presses "Send to Accounts".
+  submittedToAccountsAt?: string;
+  submittedByMarketingName?: string;
   updatedByMarketingAt?: string; // Last time MM edited post-creation
   changedFieldsByMarketing: string[]; // Field keys changed in the last MM edit (Compliance highlight)
   joiningDateUpdatedBy?: string; // Name of Compliance/Admin who last set joining date

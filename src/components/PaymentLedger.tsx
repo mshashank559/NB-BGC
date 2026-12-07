@@ -72,6 +72,11 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
 
   const scopedCandidates = candidates.filter((cand) => {
     if (userRole === 'ACCOUNT_MANAGER') {
+      // PO intake mirrors sent by a Marketing Manager are visible to Accounts
+      // immediately (non-financial fields prefilled, amounts pending).
+      if (cand.poRecordId) {
+        return cand.status === 'SUBMITTED' || cand.status === 'CLOSED';
+      }
       // Mandatory Gate: Candidate is handed off to Accountant when BGC is CLEARED/PAID or payment installments have started!
       const isBgcCleared =
         cand.bgcOfferStatus === 'CLEARED' ||

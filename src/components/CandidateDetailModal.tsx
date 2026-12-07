@@ -197,6 +197,54 @@ export const CandidateDetailModal: React.FC<CandidateDetailModalProps> = ({
             </div>
           </div>
 
+          {/* PO Intake — fields prefilled by the Marketing Manager (read-only) */}
+          {candidate.poRecordId && (
+            <div className="p-4 rounded-2xl bg-cyan-50/50 border border-cyan-100 text-xs">
+              <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-cyan-100/60">
+                <span className="font-extrabold text-cyan-900 tracking-tight text-[11px]">
+                  PO Intake — Prefilled by Marketing Manager
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-700">
+                  {candidate.poIntakeMarketingManager || 'Marketing'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 text-[11px]">
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Employment Type</span>
+                  <strong className="text-slate-800">{candidate.poIntakeW2 || '—'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Technology</span>
+                  <strong className="text-slate-800">{candidate.poIntakeTechnology || '—'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">University</span>
+                  <strong className="text-slate-800">{candidate.poIntakeUniversity || '—'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Date of Enrollment</span>
+                  <strong className="text-slate-800">{candidate.poIntakeDateOfEnrollment || '—'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Date of Placement</span>
+                  <strong className="text-slate-800">{candidate.poIntakeDateOfPlacement || '—'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Senior Recruiter</span>
+                  <strong className="text-slate-800">{candidate.seniorRecruiter || '—'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Placed Resume</span>
+                  <strong className="text-slate-800 break-all">{candidate.poIntakeResumeName || '—'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Offer Letter</span>
+                  <strong className="text-slate-800 break-all">{candidate.poIntakeOfferLetterName || '—'}</strong>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* BGC Excel Specifications Strip */}
           <div className="p-4 rounded-2xl bg-blue-50/40 border border-blue-100 text-xs">
             <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-blue-100/60">

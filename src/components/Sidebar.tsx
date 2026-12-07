@@ -13,7 +13,6 @@ import {
   History,
   Users,
   Megaphone,
-  FileStack,
 } from 'lucide-react';
 import { UserRole } from '../types';
 
@@ -49,8 +48,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ? 'users'
       : currentTab === 'po-hub'
       ? 'pohub'
-      : currentTab === 'po-records'
-      ? 'porecords'
       : 'overview';
   const prevKeyRef = useRef(activeKey);
   const isFirstRender = useRef(true);
@@ -60,7 +57,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const collectionRef = useRef<HTMLButtonElement>(null);
   const usersRef = useRef<HTMLButtonElement>(null);
   const poHubRef = useRef<HTMLButtonElement>(null);
-  const poRecordsRef = useRef<HTMLButtonElement>(null);
 
   const [coords, setCoords] = useState<{
     [key: string]: { top: number; height: number; left: number; width: number };
@@ -69,7 +65,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     collection: { top: 50, height: 44, left: 0, width: 212 },
     users: { top: 100, height: 44, left: 0, width: 212 },
     pohub: { top: 0, height: 44, left: 0, width: 212 },
-    porecords: { top: 50, height: 44, left: 0, width: 212 },
   });
 
   const updateMeasurements = () => {
@@ -106,15 +101,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (poHubRef.current) {
       const r = poHubRef.current.getBoundingClientRect();
       updated.pohub = {
-        top: r.top - navRect.top,
-        height: r.height,
-        left: r.left - navRect.left,
-        width: r.width,
-      };
-    }
-    if (poRecordsRef.current) {
-      const r = poRecordsRef.current.getBoundingClientRect();
-      updated.porecords = {
         top: r.top - navRect.top,
         height: r.height,
         left: r.left - navRect.left,
@@ -234,23 +220,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <LayoutGrid className="w-5 h-5 flex-shrink-0" />
                 <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
                   Collection Hub
-                </span>
-              </button>
-
-              {/* PO Records Desk: Marketing intake visible to Compliance / Accounts / Admin */}
-              <button
-                ref={poRecordsRef}
-                onClick={() => onSelectTab('po-records')}
-                title="PO Records — Marketing Placement Intake"
-                className={`relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-colors duration-200 ${
-                  activeKey === 'porecords'
-                    ? 'text-[#111B45] font-bold'
-                    : 'text-slate-300 hover:text-white hover:bg-white/10 font-medium'
-                }`}
-              >
-                <FileStack className="w-5 h-5 flex-shrink-0" />
-                <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
-                  PO Records
                 </span>
               </button>
 

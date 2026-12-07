@@ -13,6 +13,9 @@ import {
   FileText,
   X,
   Filter,
+  Send,
+  Trash2,
+  CheckCircle2,
 } from 'lucide-react';
 import { PoPlacementRecord, User } from '../../types';
 import {
@@ -36,6 +39,8 @@ interface MarketingManagerHubProps {
     changedFieldKeys: string[],
     fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter'; fileName: string }>
   ) => void;
+  onDeleteRecord: (recordId: string) => void;
+  onSendToAccounts: (recordId: string) => void;
 }
 
 const kpiCardCls =
@@ -46,6 +51,8 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
   poRecords,
   onCreateRecord,
   onUpdateRecord,
+  onDeleteRecord,
+  onSendToAccounts,
 }) => {
   const [teamLeadFilter, setTeamLeadFilter] = useState<string>('ALL');
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -124,6 +131,27 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
   const openEdit = (record: PoPlacementRecord) => {
     setEditingRecord(record);
     setIsFormOpen(true);
+  };
+
+  const handleSend = (record: PoPlacementRecord) => {
+    if (record.submittedToAccountsAt) return;
+    if (
+      window.confirm(
+        `Send the PO record for "${record.candidateName}" to Compliance & Accounts? It will appear in their Collection Hub with all fields prefilled.`
+      )
+    ) {
+      onSendToAccounts(record.id);
+    }
+  };
+
+  const handleDelete = (record: PoPlacementRecord) => {
+    if (
+      window.confirm(
+        `Delete the PO record for "${record.candidateName}"? Its Collection Hub entry (if already sent) will also be removed. This cannot be undone.`
+      )
+    ) {
+      onDeleteRecord(record.id);
+    }
   };
 
   const handleSave = (
@@ -334,6 +362,11 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                     <td className="px-3.5 py-3">
                       <p className="text-xs font-bold text-slate-900 dark:text-white whitespace-nowrap">{r.candidateName}</p>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400">{r.personalEmail}</p>
+                      {r.submittedToAccountsAt && (
+                        <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-black">
+                          <CheckCircle2 className="w-2.5 h-2.5" /> Sent to Accounts
+                        </span>
+                      )}
                     </td>
                     <td className="px-3.5 py-3 text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">{r.teamLeadName}</td>
                     <td className="px-3.5 py-3 whitespace-nowrap">
@@ -368,6 +401,22 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                     </td>
                     <td className="px-3.5 py-3">
                       <div className="flex items-center gap-1.5">
+                        {r.submittedToAccountsAt ? (
+                          <span
+                            title="Sent to Compliance & Accounts (Collection Hub)"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold border border-emerald-200 dark:border-emerald-800"
+                          >
+                            <CheckCircle2 className="w-3 h-3" /> Sent
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => handleSend(r)}
+                            title="Send to Accounts & Compliance — appears in their Collection Hub with prefilled fields"
+                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold shadow-sm transition-all cursor-pointer"
+                          >
+                            <Send className="w-3 h-3" /> Send
+                          </button>
+                        )}
                         <button
                           onClick={() => openEdit(r)}
                           title="Edit Record"
@@ -381,6 +430,13 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                           className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-amber-100 hover:text-amber-700 cursor-pointer"
                         >
                           <History className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(r)}
+                          title="Delete Record"
+                          className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-100 hover:text-rose-700 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </td>
