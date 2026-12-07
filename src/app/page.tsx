@@ -384,29 +384,40 @@ export default function DashboardPage() {
     return [];
   });
 
+  // In-flight mutation guards: while a local change is being persisted to the
+  // cloud, polling syncs must NOT overwrite local state with the older server
+  // snapshot (this caused newly added records to vanish for a few seconds).
+  const poMutationInFlightRef = React.useRef(0);
+  const candidatesMutationInFlightRef = React.useRef(0);
+
   // Unified Candidate Mutation & Cloud Persistence Function (Direct, reliable, no auto-save race conditions)
   const updateAndPersistCandidates = async (
     updater: (prev: CandidateRecord[]) => CandidateRecord[]
   ) => {
-    let nextState: CandidateRecord[] = [];
-    setCandidates((prev) => {
-      nextState = updater(prev);
-      return nextState;
-    });
-    setCountUpTrigger((c) => c + 1);
-
+    candidatesMutationInFlightRef.current += 1;
     try {
-      localStorage.setItem('nb_bgc_candidates_list', JSON.stringify(nextState));
-    } catch (e) {}
-
-    try {
-      await fetch('/api/candidates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ candidates: nextState }),
+      let nextState: CandidateRecord[] = [];
+      setCandidates((prev) => {
+        nextState = updater(prev);
+        return nextState;
       });
-    } catch (e) {
-      console.error('Failed to persist candidates to server:', e);
+      setCountUpTrigger((c) => c + 1);
+
+      try {
+        localStorage.setItem('nb_bgc_candidates_list', JSON.stringify(nextState));
+      } catch (e) {}
+
+      try {
+        await fetch('/api/candidates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ candidates: nextState }),
+        });
+      } catch (e) {
+        console.error('Failed to persist candidates to server:', e);
+      }
+    } finally {
+      candidatesMutationInFlightRef.current -= 1;
     }
   };
 
@@ -415,6 +426,9 @@ export default function DashboardPage() {
     let isSubscribed = true;
 
     const syncCandidates = () => {
+      // Skip while a local mutation is still persisting to the cloud —
+      // otherwise the stale server snapshot reverts the optimistic update.
+      if (candidatesMutationInFlightRef.current > 0) return;
       fetch('/api/candidates')
         .then((res) => res.json())
         .then((data) => {
@@ -512,18 +526,23 @@ export default function DashboardPage() {
   });
 
   const persistPoRecords = async (next: PoPlacementRecord[]) => {
-    setPoRecords(next);
+    poMutationInFlightRef.current += 1;
     try {
-      localStorage.setItem('nb_bgc_po_records_list', JSON.stringify(next));
-    } catch (e) {}
-    try {
-      await fetch('/api/po-records', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ poRecords: next }),
-      });
-    } catch (e) {
-      console.error('Failed to persist PO records:', e);
+      setPoRecords(next);
+      try {
+        localStorage.setItem('nb_bgc_po_records_list', JSON.stringify(next));
+      } catch (e) {}
+      try {
+        await fetch('/api/po-records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ poRecords: next }),
+        });
+      } catch (e) {
+        console.error('Failed to persist PO records:', e);
+      }
+    } finally {
+      poMutationInFlightRef.current -= 1;
     }
   };
 
@@ -532,6 +551,10 @@ export default function DashboardPage() {
     let isSubscribed = true;
 
     const syncPoRecords = () => {
+      // Skip while a local PO mutation is still persisting to the cloud —
+      // otherwise the stale server snapshot reverts the optimistic update
+      // and new records momentarily disappear.
+      if (poMutationInFlightRef.current > 0) return;
       const scopeParam =
         currentUserRef.current?.role === 'MARKETING_MANAGER'
           ? `?scopeUserId=${encodeURIComponent(currentUserRef.current.id)}`
@@ -762,32 +785,39 @@ export default function DashboardPage() {
     const target = poRecords.find((r) => r.id === recordId);
     if (!target) return;
 
-    let deletedOnServer = false;
+    poMutationInFlightRef.current += 1;
+    candidatesMutationInFlightRef.current += 1;
     try {
-      const res = await fetch('/api/po-records', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'DELETE', recordId }),
-      });
-      const data = await res.json();
-      if (data?.success && Array.isArray(data.poRecords)) {
-        deletedOnServer = true;
-        setPoRecords(data.poRecords);
-        try {
-          localStorage.setItem('nb_bgc_po_records_list', JSON.stringify(data.poRecords));
-        } catch (e) {}
+      let deletedOnServer = false;
+      try {
+        const res = await fetch('/api/po-records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'DELETE', recordId }),
+        });
+        const data = await res.json();
+        if (data?.success && Array.isArray(data.poRecords)) {
+          deletedOnServer = true;
+          setPoRecords(data.poRecords);
+          try {
+            localStorage.setItem('nb_bgc_po_records_list', JSON.stringify(data.poRecords));
+          } catch (e) {}
+        }
+      } catch (e) {
+        console.error('Failed to delete PO record on server:', e);
       }
-    } catch (e) {
-      console.error('Failed to delete PO record on server:', e);
-    }
 
-    // Fallback: persist the local filtered snapshot if the dedicated action failed
-    if (!deletedOnServer) {
-      await persistPoRecords(poRecords.filter((r) => r.id !== recordId));
-    }
+      // Fallback: persist the local filtered snapshot if the dedicated action failed
+      if (!deletedOnServer) {
+        await persistPoRecords(poRecords.filter((r) => r.id !== recordId));
+      }
 
-    // Remove the Collection Hub mirror row (if the record was already sent)
-    await updateAndPersistCandidates((prev) => prev.filter((c) => c.poRecordId !== recordId));
+      // Remove the Collection Hub mirror row (if the record was already sent)
+      await updateAndPersistCandidates((prev) => prev.filter((c) => c.poRecordId !== recordId));
+    } finally {
+      poMutationInFlightRef.current -= 1;
+      candidatesMutationInFlightRef.current -= 1;
+    }
     const newAudit: AuditEntry = {
       id: `aud-${Date.now().toString(36)}`,
       candidateId: target.id,
