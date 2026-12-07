@@ -112,6 +112,19 @@ export default function DashboardPage() {
   });
   const [searchQuery, setSearchQuery] = useState<string>('');
 
+  // Guard: the PO Management desk ('po-hub') is for Marketing Manager & Admin only —
+  // any other role (or a stale saved tab) falls back to the dashboard.
+  React.useEffect(() => {
+    if (
+      currentTab === 'po-hub' &&
+      currentUser.role !== 'MARKETING_MANAGER' &&
+      currentUser.role !== 'ADMIN'
+    ) {
+      setCurrentTab('overview');
+    }
+  }, [currentTab, currentUser.role]);
+
+
   const currentUserRef = React.useRef(currentUser);
   currentUserRef.current = currentUser;
   const isAuthenticatedRef = React.useRef(isAuthenticated);
@@ -2043,8 +2056,10 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {/* Top 4 Bento KPI Metric Cards (Hidden on User Management & MM Desk) */}
-              {currentTab !== 'users' && currentUser.role !== 'MARKETING_MANAGER' && (
+              {/* Top 4 Bento KPI Metric Cards (Hidden on User Management, MM Desk & Admin PO Desk) */}
+              {currentTab !== 'users' &&
+              currentTab !== 'po-hub' &&
+              currentUser.role !== 'MARKETING_MANAGER' && (
                 <MetricCards
                   totalPayable={totalPayable}
                   totalCollected={totalCollected}
@@ -2058,7 +2073,8 @@ export default function DashboardPage() {
 
             {/* Middle Section: Genie-Effect Animated Panels */}
             <AnimatePresence mode="wait">
-              {currentUser.role === 'MARKETING_MANAGER' ? (
+              {currentUser.role === 'MARKETING_MANAGER' ||
+              (currentUser.role === 'ADMIN' && currentTab === 'po-hub') ? (
                 <motion.div
                   key="mm-po-hub-panel"
                   initial={{ opacity: 0, scale: 0.95, y: 12 }}
@@ -2069,6 +2085,7 @@ export default function DashboardPage() {
                   <MarketingManagerHub
                     currentUser={currentUser}
                     poRecords={scopedPoRecords}
+                    readOnly={currentUser.role === 'ADMIN'}
                     onCreateRecord={handleCreatePoRecord}
                     onUpdateRecord={handleUpdatePoRecord}
                     onDeleteRecord={handleDeletePoRecord}
@@ -2296,6 +2313,7 @@ export default function DashboardPage() {
         onSaveDraft={handleSaveDraft}
         onSubmitForm={handleSubmitPoForm}
         formTitle={currentUser.role === 'ADMIN' ? 'PO Detail Form' : 'Compliance BGC Entry Form'}
+        showPlacementIntake={currentUser.role === 'ADMIN'}
         formSubtitle={
           currentUser.role === 'ADMIN'
             ? 'Placement Order & Onboarding Master Ledger Record'

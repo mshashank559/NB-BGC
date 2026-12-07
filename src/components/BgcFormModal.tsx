@@ -12,6 +12,8 @@ interface BgcFormModalProps {
   onSubmitForm: (data: Partial<CandidateRecord>) => void;
   formTitle?: string;
   formSubtitle?: string;
+  /** Admin PO Detail Form: show the Marketing intake fields (W2, tech, university, dates, docs). */
+  showPlacementIntake?: boolean;
 }
 
 export const BgcFormModal: React.FC<BgcFormModalProps> = ({
@@ -22,6 +24,7 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
   onSubmitForm,
   formTitle,
   formSubtitle,
+  showPlacementIntake = false,
 }) => {
   const [formData, setFormData] = useState<Partial<CandidateRecord>>({
     candidateName: '',
@@ -44,6 +47,15 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
     phoneReferenceGiven: 'Yes',
     bgcEndDate: '',
     bgcOfferStatus: 'INITIATED',
+    // Marketing intake fields (Admin PO Detail Form)
+    poIntakeW2: '',
+    poIntakeTechnology: '',
+    poIntakeUniversity: '',
+    poIntakeDateOfEnrollment: '',
+    poIntakeDateOfPlacement: '',
+    seniorRecruiter: '',
+    poIntakeResumeName: '',
+    poIntakeOfferLetterName: '',
   });
 
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
@@ -71,7 +83,7 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
   useEffect(() => {
     if (initialData) {
       const lead = initialData.teamLead || 'Rudra';
-      if (lead !== 'Rudra' && lead !== 'Shilp') {
+      if (!['Rudra', 'Shilp', 'Shivam', 'Mukesh'].includes(lead)) {
         setIsOtherTeamLead(true);
         setCustomTeamLead(lead);
       } else {
@@ -116,6 +128,15 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
         bgcPaymentProofSize: initialData.bgcPaymentProofSize,
         bgcPaymentProofType: initialData.bgcPaymentProofType,
         bgcPaymentStatus: initialData.bgcPaymentStatus,
+        // Marketing intake fields (Admin PO Detail Form)
+        poIntakeW2: initialData.poIntakeW2 || '',
+        poIntakeTechnology: initialData.poIntakeTechnology || '',
+        poIntakeUniversity: initialData.poIntakeUniversity || '',
+        poIntakeDateOfEnrollment: initialData.poIntakeDateOfEnrollment || '',
+        poIntakeDateOfPlacement: initialData.poIntakeDateOfPlacement || '',
+        seniorRecruiter: initialData.seniorRecruiter || '',
+        poIntakeResumeName: initialData.poIntakeResumeName || '',
+        poIntakeOfferLetterName: initialData.poIntakeOfferLetterName || '',
       });
 
       const isOne = initialData.isOneShotPayment || initialData.paymentPlan?.isOneShot || false;
@@ -178,6 +199,14 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
         phoneReferenceGiven: 'Yes',
         bgcEndDate: '',
         bgcOfferStatus: 'INITIATED',
+        poIntakeW2: '',
+        poIntakeTechnology: '',
+        poIntakeUniversity: '',
+        poIntakeDateOfEnrollment: '',
+        poIntakeDateOfPlacement: '',
+        seniorRecruiter: '',
+        poIntakeResumeName: '',
+        poIntakeOfferLetterName: '',
       });
       setIsOneShot(false);
       const base = new Date().toISOString().split('T')[0];
@@ -518,6 +547,8 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
                 >
                   <option value="Rudra">Rudra</option>
                   <option value="Shilp">Shilp</option>
+                  <option value="Shivam">Shivam</option>
+                  <option value="Mukesh">Mukesh</option>
                   <option value="Other">Other</option>
                 </select>
                 {isOtherTeamLead && (
@@ -603,6 +634,145 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Section 1b: Placement Intake — Marketing fields (Admin PO Detail Form only) */}
+          {showPlacementIntake && (
+            <div className="bg-slate-50/80 dark:bg-slate-800/50 rounded-2xl p-4 border border-slate-200/60 dark:border-white/5 space-y-4">
+              <h3 className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                <FileText className="w-3.5 h-3.5" />
+                1b. Placement Intake (Marketing Details)
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* W2 Status */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    W2 Status
+                  </label>
+                  <select
+                    value={formData.poIntakeW2 || ''}
+                    onChange={(e) => handleChange('poIntakeW2', e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Select W2 status</option>
+                    <option value="W2-Internal">W2-Internal</option>
+                    <option value="W2-Vendor">W2-Vendor</option>
+                    <option value="C2C">C2C</option>
+                    <option value="1099">1099</option>
+                  </select>
+                </div>
+
+                {/* Senior Recruiter */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Senior Recruiter
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.seniorRecruiter || ''}
+                    onChange={(e) => handleChange('seniorRecruiter', e.target.value)}
+                    placeholder="e.g. SR Name"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* Technology */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Technology
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.poIntakeTechnology || ''}
+                    onChange={(e) => handleChange('poIntakeTechnology', e.target.value)}
+                    placeholder="e.g. Java / React"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* Role Placed */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Role Placed
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.jobRole || ''}
+                    onChange={(e) => handleChange('jobRole', e.target.value)}
+                    placeholder="e.g. Full Stack Engineer"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* University */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    University
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.poIntakeUniversity || ''}
+                    onChange={(e) => handleChange('poIntakeUniversity', e.target.value)}
+                    placeholder="e.g. University of Texas"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* Date of Enrollment */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Date of Enrollment
+                  </label>
+                  <input
+                    type="date"
+                    value={formData.poIntakeDateOfEnrollment || ''}
+                    onChange={(e) => handleChange('poIntakeDateOfEnrollment', e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* Date of Placement */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Date of Placement
+                  </label>
+                  <input
+                    type="date"
+                    value={formData.poIntakeDateOfPlacement || ''}
+                    onChange={(e) => handleChange('poIntakeDateOfPlacement', e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* Resume file name */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Placed Resume
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.poIntakeResumeName || ''}
+                    onChange={(e) => handleChange('poIntakeResumeName', e.target.value)}
+                    placeholder="Resume file name"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* Offer letter file name */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Offer Letter
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.poIntakeOfferLetterName || ''}
+                    onChange={(e) => handleChange('poIntakeOfferLetterName', e.target.value)}
+                    placeholder="Offer letter file name"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Section 2: Financial & Slot Structure */}
           <div className="bg-slate-50/80 dark:bg-slate-800/50 rounded-2xl p-4 border border-slate-200/60 dark:border-white/5 space-y-4">

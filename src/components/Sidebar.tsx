@@ -242,6 +242,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </button>
               )}
 
+              {/* Admin: PO Management oversight desk (read-only PO intake view) */}
+              {userRole === 'ADMIN' && (
+                <button
+                  ref={poHubRef}
+                  onClick={() => onSelectTab('po-hub')}
+                  title="PO Management — Placement Intake Oversight"
+                  className={`relative z-10 w-full px-3.5 py-2.5 rounded-2xl flex items-center gap-3 text-left transition-colors duration-200 ${
+                    activeKey === 'pohub'
+                      ? 'text-[#111B45] font-bold'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10 font-medium'
+                  }`}
+                >
+                  <Megaphone className="w-5 h-5 flex-shrink-0" />
+                  <span className="text-sm font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">
+                    PO Management
+                  </span>
+                </button>
+              )}
+
               {/* 3. Form Button: BGC Form for Compliance, PO Detail Form for Admin (Hidden from Accountant) */}
               {userRole !== 'ACCOUNT_MANAGER' && (
                 <button

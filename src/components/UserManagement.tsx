@@ -166,7 +166,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
 
             {/* Filter Pills */}
             <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl text-xs font-bold">
-              {(['ALL', 'ADMIN', 'COMPLIANCE_MANAGER', 'ACCOUNT_MANAGER'] as const).map((r) => {
+              {(['ALL', 'ADMIN', 'COMPLIANCE_MANAGER', 'MARKETING_MANAGER', 'ACCOUNT_MANAGER'] as const).map((r) => {
                 const label =
                   r === 'ALL'
                     ? 'All'
@@ -174,6 +174,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                     ? 'Admin'
                     : r === 'COMPLIANCE_MANAGER'
                     ? 'Compliance'
+                    : r === 'MARKETING_MANAGER'
+                    ? 'Marketing'
                     : 'Accounts';
                 return (
                   <button
@@ -240,6 +242,11 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                       ? {
                           badge: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-cyan-300 dark:border-blue-800',
                           label: '🛡️ Compliance Mgr',
+                        }
+                      : u.role === 'MARKETING_MANAGER'
+                      ? {
+                          badge: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+                          label: '📢 Marketing Mgr',
                         }
                       : {
                           badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',

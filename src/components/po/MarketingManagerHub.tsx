@@ -43,6 +43,8 @@ interface MarketingManagerHubProps {
   ) => void;
   onDeleteRecord: (recordId: string) => void;
   onSendToAccounts: (recordId: string) => void;
+  /** Read-only oversight mode (Admin): hides create/edit/delete/send actions. */
+  readOnly?: boolean;
 }
 
 const kpiCardCls =
@@ -55,6 +57,7 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
   onUpdateRecord,
   onDeleteRecord,
   onSendToAccounts,
+  readOnly = false,
 }) => {
   const [teamLeadFilter, setTeamLeadFilter] = useState<string>('ALL');
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -191,13 +194,15 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
             <Filter className="w-3.5 h-3.5" />
             Filters {isFilterActive ? '(On)' : ''}
           </button>
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-md shadow-blue-500/20 transition-all active:scale-95 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            New PO Record
-          </button>
+          {!readOnly && (
+            <button
+              onClick={openCreate}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-md shadow-blue-500/20 transition-all active:scale-95 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              New PO Record
+            </button>
+          )}
         </div>
       </div>
 
@@ -340,7 +345,8 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                 <tr>
                   <td colSpan={11} className="px-4 py-10 text-center">
                     <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                      No PO records found for this scope. Click &quot;New PO Record&quot; to capture the first placement.
+                      No PO records found for this scope.
+                      {!readOnly && ' Click "New PO Record" to capture the first placement.'}
                     </p>
                   </td>
                 </tr>
@@ -396,6 +402,13 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                           >
                             <CheckCircle2 className="w-3 h-3" /> Sent
                           </span>
+                        ) : readOnly ? (
+                          <span
+                            title="Not yet sent to Compliance & Accounts"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[10px] font-bold border border-amber-200 dark:border-amber-800"
+                          >
+                            Pending
+                          </span>
                         ) : (
                           <button
                             onClick={() => handleSend(r)}
@@ -405,13 +418,15 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                             <Send className="w-3 h-3" /> Send
                           </button>
                         )}
-                        <button
-                          onClick={() => openEdit(r)}
-                          title="Edit Record"
-                          className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-100 hover:text-blue-700 cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
+                        {!readOnly && (
+                          <button
+                            onClick={() => openEdit(r)}
+                            title="Edit Record"
+                            className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-100 hover:text-blue-700 cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           onClick={() => setDetailRecord(r)}
                           title="View Audit Trail"
@@ -419,13 +434,15 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                         >
                           <History className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          onClick={() => setDeleteTarget(r)}
-                          title="Delete Record"
-                          className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-100 hover:text-rose-700 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {!readOnly && (
+                          <button
+                            onClick={() => setDeleteTarget(r)}
+                            title="Delete Record"
+                            className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-100 hover:text-rose-700 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
