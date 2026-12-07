@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NB-BGC Data Recovery</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; max-width: 760px; margin: 40px auto; padding: 0 20px; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.05rem; margin-top: 28px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin-top: 12px; }
+  .count { font-size: 2rem; font-weight: 800; }
+  .ok { color: #34d399; } .bad { color: #f87171; }
+  pre { background: #0b1329; border: 1px solid #334155; border-radius: 8px; padding: 12px; max-height: 260px; overflow: auto; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
+  button { background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 12px 20px; font-weight: 700; cursor: pointer; margin-top: 12px; font-size: 0.95rem; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .status { margin-top: 10px; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<h1>NB-BGC Data Recovery</h1>
+<p>This page reads the locally saved data in THIS browser/device only. It does not load the app, so nothing is overwritten by opening it.</p>
+
+<h2>Candidates Ledger (localStorage)</h2>
+<div class="card">
+  <div id="candSummary">Checking…</div>
+  <pre id="candData"></pre>
+</div>
+
+<h2>PO Records (localStorage)</h2>
+<div class="card">
+  <div id="poSummary">Checking…</div>
+  <pre id="poData"></pre>
+</div>
+
+<button id="restoreBtn">Restore to Cloud</button>
+<div class="status" id="status"></div>
+
+<script>
+  function readKey(k) {
+    try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+  }
+  var candidates = readKey('nb_bgc_candidates_list');
+  var poRecords = readKey('nb_bgc_po_records_list');
+
+  function summarize(el, data, label) {
+    if (Array.isArray(data) && data.length > 0) {
+      el.innerHTML = '<span class="count ok">' + data.length + '</span> records found locally — data CAN be recovered from this device.';
+    } else {
+      el.innerHTML = '<span class="count bad">0</span> records in local storage on this device (nothing to recover here).';
+    }
+  }
+  summarize(document.getElementById('candSummary'), candidates, 'candidates');
+  summarize(document.getElementById('poSummary'), poRecords, 'po records');
+  document.getElementById('candData').textContent = candidates ? JSON.stringify(candidates, null, 1).slice(0, 20000) : '—';
+  document.getElementById('poData').textContent = poRecords ? JSON.stringify(poRecords, null, 1).slice(0, 20000) : '—';
+
+  document.getElementById('restoreBtn').addEventListener('click', async function () {
+    var btn = this;
+    var status = document.getElementById('status');
+    btn.disabled = true;
+    status.textContent = 'Restoring…';
+    try {
+      var results = [];
+      if (Array.isArray(candidates) && candidates.length > 0) {
+        var r1 = await fetch('/api/candidates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ candidates: candidates })
+        });
+        results.push('candidates: HTTP ' + r1.status);
+      }
+      if (Array.isArray(poRecords) && poRecords.length > 0) {
+        var r2 = await fetch('/api/po-records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ poRecords: poRecords })
+        });
+        results.push('po-records: HTTP ' + r2.status);
+      }
+      status.textContent = results.length ? 'Restore attempted → ' + results.join(', ') : 'Nothing to restore on this device.';
+    } catch (e) {
+      status.textContent = 'Restore failed: ' + e.message;
+    }
+    btn.disabled = false;
+  });
+</script>
+</body>
+</html>

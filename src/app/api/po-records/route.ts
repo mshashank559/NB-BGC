@@ -9,6 +9,10 @@ export const dynamic = 'force-dynamic';
 // In-memory cache for serverless runtime fallback
 let inMemoryPoRecords: PoPlacementRecord[] | null = null;
 
+// Keep the newest N cloud snapshots for disaster recovery instead of deleting
+// every older one (a buggy client once wiped the only copy).
+const SNAPSHOT_HISTORY_KEEP = 5;
+
 const DATA_DIR = path.join(process.cwd(), 'data');
 const PO_FILE = path.join(DATA_DIR, 'po-records.json');
 const TMP_FILE = path.join(os.tmpdir(), 'nb_po_records.json');
@@ -75,17 +79,40 @@ async function saveToSupabase(poRecords: PoPlacementRecord[]): Promise<void> {
       const inserted = await res.json();
       const newId = Array.isArray(inserted) && inserted[0]?.id ? inserted[0].id : null;
       if (newId) {
-        // 2. Safely clean up older snapshots while preserving the newly inserted state
-        await fetch(
-          `${SUPABASE_URL}/rest/v1/audit_entries?action_type=eq.${PO_CLOUD_ACTION_TYPE}&id=neq.${newId}`,
-          {
-            method: 'DELETE',
-            headers: {
-              apikey: SUPABASE_KEY,
-              Authorization: `Bearer ${SUPABASE_KEY}`,
-            },
+        // 2. Prune older snapshots but retain the newest few for recovery
+        try {
+          const listRes = await fetch(
+            `${SUPABASE_URL}/rest/v1/audit_entries?action_type=eq.${PO_CLOUD_ACTION_TYPE}&order=created_at.desc&limit=50&select=id`,
+            {
+              headers: {
+                apikey: SUPABASE_KEY,
+                Authorization: `Bearer ${SUPABASE_KEY}`,
+              },
+              cache: 'no-store',
+            }
+          );
+          if (listRes.ok) {
+            const rows = await listRes.json();
+            const staleIds = (Array.isArray(rows) ? rows : [])
+              .map((r: { id?: string }) => r.id)
+              .filter((id: string | undefined): id is string => typeof id === 'string' && id !== newId)
+              .slice(SNAPSHOT_HISTORY_KEEP - 1);
+            if (staleIds.length > 0) {
+              await fetch(
+                `${SUPABASE_URL}/rest/v1/audit_entries?id=in.(${staleIds.join(',')})`,
+                {
+                  method: 'DELETE',
+                  headers: {
+                    apikey: SUPABASE_KEY,
+                    Authorization: `Bearer ${SUPABASE_KEY}`,
+                  },
+                }
+              );
+            }
           }
-        );
+        } catch (e) {
+          console.warn('Snapshot prune skipped:', e);
+        }
       }
     } else {
       console.warn('Supabase PO records save returned status:', res.status);
@@ -232,8 +259,48 @@ export async function POST(request: Request) {
       // Direct full array update
       currentRecords = body;
     } else if (body.poRecords && Array.isArray(body.poRecords)) {
-      // Direct full array update
-      currentRecords = body.poRecords;
+      const incoming: PoPlacementRecord[] = body.poRecords;
+      const scopeUserId =
+        typeof body.scopeUserId === 'string' && body.scopeUserId ? body.scopeUserId : undefined;
+      const prevCount = Number.isFinite(Number(body.prevCount)) ? Number(body.prevCount) : -1;
+
+      if (scopeUserId) {
+        // Scoped write from a Marketing Manager client: replace ONLY that MM's own
+        // records and keep every other user's records untouched (an MM's synced
+        // list is scoped server-side, so a full replace would erase other MMs).
+        const others = currentRecords.filter((r) => r.marketingManagerId !== scopeUserId);
+        const ownCount = currentRecords.length - others.length;
+        // Empty-wipe guard: an MM clearing its whole scoped list must prove it
+        // actually saw the current records (prevCount matches).
+        if (incoming.length === 0 && ownCount > 0 && prevCount !== ownCount) {
+          return NextResponse.json(
+            {
+              success: false,
+              reason: 'EMPTY_SCOPED_OVERWRITE_REJECTED',
+              poRecords: currentRecords,
+            },
+            { status: 409 }
+          );
+        }
+        currentRecords = [...incoming, ...others];
+      } else {
+        // Empty-wipe guard (global snapshot path)
+        if (
+          incoming.length === 0 &&
+          currentRecords.length > 0 &&
+          prevCount !== currentRecords.length
+        ) {
+          return NextResponse.json(
+            {
+              success: false,
+              reason: 'EMPTY_OVERWRITE_REJECTED',
+              poRecords: currentRecords,
+            },
+            { status: 409 }
+          );
+        }
+        currentRecords = incoming;
+      }
     } else if (body.action === 'UPSERT' && body.record) {
       const idx = currentRecords.findIndex((r) => r.id === body.record.id);
       if (idx >= 0) {

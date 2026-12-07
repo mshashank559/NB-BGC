@@ -402,8 +402,10 @@ export default function DashboardPage() {
     candidatesMutationInFlightRef.current += 1;
     candidatesMutationSeqRef.current += 1;
     try {
+      let prevState: CandidateRecord[] = [];
       let nextState: CandidateRecord[] = [];
       setCandidates((prev) => {
+        prevState = prev;
         nextState = updater(prev);
         return nextState;
       });
@@ -414,10 +416,13 @@ export default function DashboardPage() {
       } catch (e) {}
 
       try {
+        // prevCount proves which snapshot this client based its change on; the
+        // server rejects empty overwrites from clients that never loaded the
+        // cloud list (that is how the ledger was once blanked).
         await fetch('/api/candidates', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ candidates: nextState }),
+          body: JSON.stringify({ candidates: nextState, prevCount: prevState.length }),
         });
       } catch (e) {
         console.error('Failed to persist candidates to server:', e);
@@ -543,10 +548,19 @@ export default function DashboardPage() {
         localStorage.setItem('nb_bgc_po_records_list', JSON.stringify(next));
       } catch (e) {}
       try {
+        // prevCount proves which snapshot this client based its change on; the
+        // server rejects empty overwrites from clients that never loaded the
+        // cloud list. scopeUserId makes an MM's write replace only its own records.
+        const mmUser =
+          currentUserRef.current?.role === 'MARKETING_MANAGER' ? currentUserRef.current : null;
         await fetch('/api/po-records', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ poRecords: next }),
+          body: JSON.stringify({
+            poRecords: next,
+            prevCount: poRecords.length,
+            scopeUserId: mmUser ? mmUser.id : undefined,
+          }),
         });
       } catch (e) {
         console.error('Failed to persist PO records:', e);
