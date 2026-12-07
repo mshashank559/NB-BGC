@@ -389,12 +389,18 @@ export default function DashboardPage() {
   // snapshot (this caused newly added records to vanish for a few seconds).
   const poMutationInFlightRef = React.useRef(0);
   const candidatesMutationInFlightRef = React.useRef(0);
+  // Monotonic counters bumped at the START of every mutation. A sync fetch that
+  // was already in flight before the mutation began resolves with a snapshot
+  // older than the mutation — it must be discarded, not applied.
+  const poMutationSeqRef = React.useRef(0);
+  const candidatesMutationSeqRef = React.useRef(0);
 
   // Unified Candidate Mutation & Cloud Persistence Function (Direct, reliable, no auto-save race conditions)
   const updateAndPersistCandidates = async (
     updater: (prev: CandidateRecord[]) => CandidateRecord[]
   ) => {
     candidatesMutationInFlightRef.current += 1;
+    candidatesMutationSeqRef.current += 1;
     try {
       let nextState: CandidateRecord[] = [];
       setCandidates((prev) => {
@@ -429,10 +435,13 @@ export default function DashboardPage() {
       // Skip while a local mutation is still persisting to the cloud —
       // otherwise the stale server snapshot reverts the optimistic update.
       if (candidatesMutationInFlightRef.current > 0) return;
+      const seqAtStart = candidatesMutationSeqRef.current;
       fetch('/api/candidates')
         .then((res) => res.json())
         .then((data) => {
           if (!isSubscribed) return;
+          // A mutation began after this fetch started: its snapshot is stale.
+          if (candidatesMutationInFlightRef.current > 0 || candidatesMutationSeqRef.current !== seqAtStart) return;
           if (data?.success && Array.isArray(data.candidates)) {
             const sanitizedList = data.candidates.map((c: CandidateRecord) => ({
               ...c,
@@ -527,6 +536,7 @@ export default function DashboardPage() {
 
   const persistPoRecords = async (next: PoPlacementRecord[]) => {
     poMutationInFlightRef.current += 1;
+    poMutationSeqRef.current += 1;
     try {
       setPoRecords(next);
       try {
@@ -555,6 +565,7 @@ export default function DashboardPage() {
       // otherwise the stale server snapshot reverts the optimistic update
       // and new records momentarily disappear.
       if (poMutationInFlightRef.current > 0) return;
+      const seqAtStart = poMutationSeqRef.current;
       const scopeParam =
         currentUserRef.current?.role === 'MARKETING_MANAGER'
           ? `?scopeUserId=${encodeURIComponent(currentUserRef.current.id)}`
@@ -563,6 +574,8 @@ export default function DashboardPage() {
         .then((res) => res.json())
         .then((data) => {
           if (!isSubscribed) return;
+          // A mutation began after this fetch started: its snapshot is stale.
+          if (poMutationInFlightRef.current > 0 || poMutationSeqRef.current !== seqAtStart) return;
           if (data?.success && Array.isArray(data.poRecords)) {
             setPoRecords((prev) => {
               const prevStr = JSON.stringify(prev);
@@ -786,7 +799,9 @@ export default function DashboardPage() {
     if (!target) return;
 
     poMutationInFlightRef.current += 1;
+    poMutationSeqRef.current += 1;
     candidatesMutationInFlightRef.current += 1;
+    candidatesMutationSeqRef.current += 1;
     try {
       let deletedOnServer = false;
       try {

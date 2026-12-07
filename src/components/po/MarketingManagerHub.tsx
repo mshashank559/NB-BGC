@@ -26,6 +26,7 @@ import {
 } from '../../lib/poData';
 import { PoFormModal } from './PoFormModal';
 import { PoDeleteModal } from './PoDeleteModal';
+import { PoSendModal } from './PoSendModal';
 
 interface MarketingManagerHubProps {
   currentUser: User;
@@ -67,6 +68,7 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
   const [joiningStatusFilter, setJoiningStatusFilter] = useState<'ALL' | 'JOINED' | 'PENDING'>('ALL');
   const [showFilters, setShowFilters] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PoPlacementRecord | null>(null);
+  const [sendTarget, setSendTarget] = useState<PoPlacementRecord | null>(null);
 
   const teamLeads = useMemo(() => distinctTeamLeads(poRecords), [poRecords]);
 
@@ -137,13 +139,7 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
 
   const handleSend = (record: PoPlacementRecord) => {
     if (record.submittedToAccountsAt) return;
-    if (
-      window.confirm(
-        `Send the PO record for "${record.candidateName}" to Compliance & Accounts? It will appear in their Collection Hub with all fields prefilled.`
-      )
-    ) {
-      onSendToAccounts(record.id);
-    }
+    setSendTarget(record);
   };
 
   const handleSave = (
@@ -462,6 +458,14 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
         record={deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirmDelete={(recordId) => onDeleteRecord(recordId)}
+      />
+
+      {/* Styled send confirmation (hands off to Compliance & Accounts Collection Hub) */}
+      <PoSendModal
+        isOpen={!!sendTarget}
+        record={sendTarget}
+        onClose={() => setSendTarget(null)}
+        onConfirmSend={(recordId) => onSendToAccounts(recordId)}
       />
     </div>
   );
