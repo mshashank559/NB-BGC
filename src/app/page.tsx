@@ -609,10 +609,39 @@ export default function DashboardPage() {
     const interval = setInterval(syncPoRecords, 3000);
     window.addEventListener('focus', syncPoRecords);
 
+    // Supabase Realtime WebSocket listener (same pattern as candidates sync):
+    // every role's snapshot write lands in audit_entries, so a change made by
+    // the MM / Compliance / Accounts appears on other dashboards instantly
+    // instead of waiting for the 3-second polling heartbeat.
+    let channel: any = null;
+    try {
+      channel = supabase
+        .channel('realtime_po_records_feed')
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'audit_entries',
+          },
+          () => {
+            syncPoRecords();
+          }
+        )
+        .subscribe();
+    } catch (e) {
+      console.warn('PO realtime channel init warning:', e);
+    }
+
     return () => {
       isSubscribed = false;
       clearInterval(interval);
       window.removeEventListener('focus', syncPoRecords);
+      if (channel) {
+        try {
+          supabase.removeChannel(channel);
+        } catch (e) {}
+      }
     };
   }, []);
 
@@ -708,7 +737,11 @@ export default function DashboardPage() {
       manager: record.marketingManagerName,
       jobRole: record.rolePlaced,
       poMonth,
-      joiningDateEndClient: record.dateOfJoining || existing?.joiningDateEndClient || '',
+      // Fall back to the PO placement date: the MM table's "Joining" column
+      // shows dateOfPlacement, and an empty joining date would hide the mirror
+      // from the Collection Hub's month filter.
+      joiningDateEndClient:
+        record.dateOfJoining || existing?.joiningDateEndClient || record.dateOfPlacement || '',
       poRecordId: record.id,
       poIntakeW2: record.w2Name,
       poIntakeTechnology: record.technology,
@@ -779,9 +812,14 @@ export default function DashboardPage() {
         },
       ],
     };
-    await persistPoRecords(poRecords.map((r) => (r.id === recordId ? sent : r)));
+    // Optimistic handoff: local state + the mirror are already updated above,
+    // so close the modal immediately and let both cloud snapshots persist
+    // concurrently in the background (in-flight guards keep polling syncs
+    // from reverting them). Awaiting these two large POSTs sequentially made
+    // the send button feel slow.
+    void persistPoRecords(poRecords.map((r) => (r.id === recordId ? sent : r)));
 
-    await updateAndPersistCandidates((prev) => {
+    void updateAndPersistCandidates((prev) => {
       const mirrorId = poMirrorCandidateId(recordId);
       const existing = prev.find((c) => c.id === mirrorId);
       if (existing) {
