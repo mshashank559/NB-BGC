@@ -756,11 +756,37 @@ export default function DashboardPage() {
     setAuditEntries((prev) => [newAudit, ...prev]);
   };
 
-  // MM deletes a PO record — removes the record and its Collection Hub mirror
+  // MM deletes a PO record — removes it from the Supabase cloud DB by record id
+  // (dedicated DELETE action avoids stale-client-list races) plus the Collection Hub mirror
   const handleDeletePoRecord = async (recordId: string) => {
     const target = poRecords.find((r) => r.id === recordId);
     if (!target) return;
-    await persistPoRecords(poRecords.filter((r) => r.id !== recordId));
+
+    let deletedOnServer = false;
+    try {
+      const res = await fetch('/api/po-records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'DELETE', recordId }),
+      });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.poRecords)) {
+        deletedOnServer = true;
+        setPoRecords(data.poRecords);
+        try {
+          localStorage.setItem('nb_bgc_po_records_list', JSON.stringify(data.poRecords));
+        } catch (e) {}
+      }
+    } catch (e) {
+      console.error('Failed to delete PO record on server:', e);
+    }
+
+    // Fallback: persist the local filtered snapshot if the dedicated action failed
+    if (!deletedOnServer) {
+      await persistPoRecords(poRecords.filter((r) => r.id !== recordId));
+    }
+
+    // Remove the Collection Hub mirror row (if the record was already sent)
     await updateAndPersistCandidates((prev) => prev.filter((c) => c.poRecordId !== recordId));
     const newAudit: AuditEntry = {
       id: `aud-${Date.now().toString(36)}`,
@@ -769,7 +795,7 @@ export default function DashboardPage() {
       field: 'PO Record Deleted',
       oldValue: `v${target.version} | TL: ${target.teamLeadName}`,
       newValue: 'DELETED',
-      remark: `Marketing Manager ${currentUser.name} deleted the PO record for ${target.candidateName} along with its Collection Hub entry.`,
+      remark: `Marketing Manager ${currentUser.name} deleted the PO record for ${target.candidateName} from the cloud database along with its Collection Hub entry.`,
       userId: currentUser.id,
       userName: currentUser.name,
       roleAtTime: currentUser.role,

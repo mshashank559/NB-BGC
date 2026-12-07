@@ -25,6 +25,7 @@ import {
   matchesMultiSelect,
 } from '../../lib/poData';
 import { PoFormModal } from './PoFormModal';
+import { PoDeleteModal } from './PoDeleteModal';
 
 interface MarketingManagerHubProps {
   currentUser: User;
@@ -65,6 +66,7 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
   const [recruiterFilter, setRecruiterFilter] = useState<string[]>([]);
   const [joiningStatusFilter, setJoiningStatusFilter] = useState<'ALL' | 'JOINED' | 'PENDING'>('ALL');
   const [showFilters, setShowFilters] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<PoPlacementRecord | null>(null);
 
   const teamLeads = useMemo(() => distinctTeamLeads(poRecords), [poRecords]);
 
@@ -141,16 +143,6 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
       )
     ) {
       onSendToAccounts(record.id);
-    }
-  };
-
-  const handleDelete = (record: PoPlacementRecord) => {
-    if (
-      window.confirm(
-        `Delete the PO record for "${record.candidateName}"? Its Collection Hub entry (if already sent) will also be removed. This cannot be undone.`
-      )
-    ) {
-      onDeleteRecord(record.id);
     }
   };
 
@@ -432,7 +424,7 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                           <History className="w-3.5 h-3.5" />
                         </button>
                         <button
-                          onClick={() => handleDelete(r)}
+                          onClick={() => setDeleteTarget(r)}
                           title="Delete Record"
                           className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-100 hover:text-rose-700 cursor-pointer"
                         >
@@ -463,6 +455,14 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
       {detailRecord && (
         <PoRecordDetailModal record={detailRecord} onClose={() => setDetailRecord(null)} />
       )}
+
+      {/* Styled delete confirmation (removes from cloud DB + Collection Hub) */}
+      <PoDeleteModal
+        isOpen={!!deleteTarget}
+        record={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirmDelete={(recordId) => onDeleteRecord(recordId)}
+      />
     </div>
   );
 };
