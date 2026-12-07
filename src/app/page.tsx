@@ -720,10 +720,10 @@ export default function DashboardPage() {
   };
 
   // ===================================================================
-  // PO Intake → Collection Hub Mirror (MM "Send to Accounts" handoff).
-  // A PO record reaches Compliance & Accounts ONLY when the MM presses
-  // "Send to Accounts". The mirror appears as a prefilled candidate row in
-  // the Collection Hub; the rest of the lifecycle stays unchanged.
+  // PO Intake → Collection Hub Mirror (MM "Send to Compliance" handoff).
+  // A PO record reaches Compliance ONLY when the MM presses "Send to Compliance".
+  // The mirror appears as a prefilled candidate row in the Collection Hub;
+  // Accounts sees it only after Compliance clears the BGC (PaymentLedger gate).
   // ===================================================================
   const poMirrorCandidateId = (poRecordId: string) => `po-${poRecordId}`;
 
@@ -797,7 +797,7 @@ export default function DashboardPage() {
     };
   };
 
-  // Stage 1.5: MM presses "Send to Accounts" — record appears in the Collection Hub
+  // Stage 1.5: MM presses "Send to Compliance" — record appears in the Collection Hub
   const handleSendPoToAccounts = async (recordId: string) => {
     const nowIso = new Date().toISOString();
     const target = poRecords.find((r) => r.id === recordId);
@@ -845,10 +845,10 @@ export default function DashboardPage() {
       id: `aud-${Date.now().toString(36)}`,
       candidateId: target.id,
       candidateName: target.candidateName,
-      field: 'PO Record Sent to Accounts',
+      field: 'PO Record Sent to Compliance',
       oldValue: 'Marketing Desk (not shared)',
-      newValue: 'Collection Hub (Compliance + Accounts)',
-      remark: `Marketing Manager ${currentUser.name} sent the PO record for ${target.candidateName} to the Collection Hub. Non-financial fields are prefilled for Compliance & Accounts.`,
+      newValue: 'Collection Hub (Compliance — Accounts after BGC clear)',
+      remark: `Marketing Manager ${currentUser.name} sent the PO record for ${target.candidateName} to Compliance. Accounts will see it only after Compliance clears the BGC.`,
       userId: currentUser.id,
       userName: currentUser.name,
       roleAtTime: currentUser.role,

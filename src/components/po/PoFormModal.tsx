@@ -439,7 +439,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
                 {mode === 'CREATE' ? 'New PO Placement Record' : 'Edit PO Placement Record'}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                Non-financial placement intake — syncs to Compliance & Accounts instantly.
+                Non-financial placement intake — syncs to Compliance instantly; Accounts after BGC clear.
               </p>
             </div>
           </div>

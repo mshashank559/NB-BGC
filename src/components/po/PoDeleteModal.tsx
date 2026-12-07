@@ -102,7 +102,7 @@ export const PoDeleteModal: React.FC<PoDeleteModalProps> = ({
                   : 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/80'
               }`}
             >
-              {record.submittedToAccountsAt ? 'Sent to Accounts' : 'Not Sent'}
+              {record.submittedToAccountsAt ? 'Sent to Compliance' : 'Not Sent'}
             </span>
           </div>
 
@@ -155,7 +155,7 @@ export const PoDeleteModal: React.FC<PoDeleteModalProps> = ({
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-amber-500 dark:text-amber-400 flex-shrink-0" />
               <span>
-                Its prefilled entry in the Compliance &amp; Accounts Collection Hub will also be
+                Its prefilled entry in the Compliance Collection Hub will also be
                 removed.
               </span>
             </div>

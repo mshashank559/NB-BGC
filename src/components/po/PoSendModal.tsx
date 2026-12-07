@@ -141,8 +141,9 @@ export const PoSendModal: React.FC<PoSendModalProps> = ({
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-blue-500 dark:text-cyan-400 flex-shrink-0" />
             <span>
-              Compliance &amp; Accounts will see this record in their Collection Hub with all
-              non-financial fields prefilled.
+              Compliance will see this record in their Collection Hub with all
+              non-financial fields prefilled. Accounts gets it only after
+              Compliance clears the BGC.
             </span>
           </div>
           <div className="flex items-center gap-2">

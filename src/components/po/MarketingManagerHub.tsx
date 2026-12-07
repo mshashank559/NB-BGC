@@ -358,7 +358,7 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                       <p className="text-[10px] text-slate-500 dark:text-slate-400">{r.personalEmail}</p>
                       {r.submittedToAccountsAt && (
                         <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-black">
-                          <CheckCircle2 className="w-2.5 h-2.5" /> Sent to Accounts
+                          <CheckCircle2 className="w-2.5 h-2.5" /> Sent to Compliance
                         </span>
                       )}
                     </td>
@@ -397,14 +397,14 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                       <div className="flex items-center gap-1.5">
                         {r.submittedToAccountsAt ? (
                           <span
-                            title="Sent to Compliance & Accounts (Collection Hub)"
+                            title="Sent to Compliance (Collection Hub) — reaches Accounts after BGC is cleared"
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold border border-emerald-200 dark:border-emerald-800"
                           >
                             <CheckCircle2 className="w-3 h-3" /> Sent
                           </span>
                         ) : readOnly ? (
                           <span
-                            title="Not yet sent to Compliance & Accounts"
+                            title="Not yet sent to Compliance"
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[10px] font-bold border border-amber-200 dark:border-amber-800"
                           >
                             Pending
@@ -412,7 +412,7 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                         ) : (
                           <button
                             onClick={() => handleSend(r)}
-                            title="Send to Accounts & Compliance — appears in their Collection Hub with prefilled fields"
+                            title="Send to Compliance — appears in their Collection Hub; Accounts sees it after BGC is cleared"
                             className="flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold shadow-sm transition-all cursor-pointer"
                           >
                             <Send className="w-3 h-3" /> Send
