@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Clock, ArrowRight } from 'lucide-react';
 import { ParallaxContainer } from '../components/ParallaxContainer';
@@ -414,6 +414,7 @@ export default function DashboardPage() {
   ) => {
     candidatesMutationInFlightRef.current += 1;
     candidatesMutationSeqRef.current += 1;
+    let ok = false;
     try {
       let prevState: CandidateRecord[] = [];
       let nextState: CandidateRecord[] = [];
@@ -432,17 +433,19 @@ export default function DashboardPage() {
         // prevCount proves which snapshot this client based its change on; the
         // server rejects empty overwrites from clients that never loaded the
         // cloud list (that is how the ledger was once blanked).
-        await fetch('/api/candidates', {
+        const res = await fetch('/api/candidates', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ candidates: nextState, prevCount: prevState.length }),
         });
+        ok = res.ok;
       } catch (e) {
         console.error('Failed to persist candidates to server:', e);
       }
     } finally {
       candidatesMutationInFlightRef.current -= 1;
     }
+    return ok;
   };
 
   // Real-Time Live Sync: Supabase Realtime Channel + 3-sec Polling + Window Focus
@@ -555,6 +558,7 @@ export default function DashboardPage() {
   const persistPoRecords = async (next: PoPlacementRecord[]) => {
     poMutationInFlightRef.current += 1;
     poMutationSeqRef.current += 1;
+    let ok = false;
     try {
       setPoRecords(next);
       try {
@@ -566,7 +570,7 @@ export default function DashboardPage() {
         // cloud list. scopeUserId makes an MM's write replace only its own records.
         const mmUser =
           currentUserRef.current?.role === 'MARKETING_MANAGER' ? currentUserRef.current : null;
-        await fetch('/api/po-records', {
+        const res = await fetch('/api/po-records', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -575,12 +579,14 @@ export default function DashboardPage() {
             scopeUserId: mmUser ? mmUser.id : undefined,
           }),
         });
+        ok = res.ok;
       } catch (e) {
         console.error('Failed to persist PO records:', e);
       }
     } finally {
       poMutationInFlightRef.current -= 1;
     }
+    return ok;
   };
 
   // Real-Time Live Sync: 3-sec polling + window focus (po_records pipeline)
@@ -825,21 +831,39 @@ export default function DashboardPage() {
         },
       ],
     };
-    // Optimistic handoff: local state + the mirror are already updated above,
-    // so close the modal immediately and let both cloud snapshots persist
-    // concurrently in the background (in-flight guards keep polling syncs
-    // from reverting them). Awaiting these two large POSTs sequentially made
-    // the send button feel slow.
-    void persistPoRecords(poRecords.map((r) => (r.id === recordId ? sent : r)));
+    // Optimistic UI first (local state updates instantly), then BOTH cloud
+    // persists are awaited. If either fails, the caller (PoSendModal) shows a
+    // red error instead of a false "Sent" — and the self-heal effect below
+    // recreates any lost mirror on the next sync.
+    const poOk = await persistPoRecords(poRecords.map((r) => (r.id === recordId ? sent : r)));
 
-    void updateAndPersistCandidates((prev) => {
+    candidatesMutationInFlightRef.current += 1;
+    candidatesMutationSeqRef.current += 1;
+    let mirrorOk = false;
+    try {
       const mirrorId = poMirrorCandidateId(recordId);
-      const existing = prev.find((c) => c.id === mirrorId);
-      if (existing) {
-        return prev.map((c) => (c.id === mirrorId ? buildPoMirrorCandidate(sent, c) : c));
+      const existing = candidates.find((c) => c.id === mirrorId);
+      const nextCandidates = existing
+        ? candidates.map((c) => (c.id === mirrorId ? buildPoMirrorCandidate(sent, c) : c))
+        : [buildPoMirrorCandidate(sent), ...candidates];
+      setCandidates(nextCandidates);
+      setCountUpTrigger((c) => c + 1);
+      try {
+        localStorage.setItem('nb_bgc_candidates_list', JSON.stringify(nextCandidates));
+      } catch (e) {}
+      try {
+        const res = await fetch('/api/candidates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ candidates: nextCandidates, prevCount: candidates.length }),
+        });
+        mirrorOk = res.ok;
+      } catch (e) {
+        console.error('Failed to persist PO mirror candidate:', e);
       }
-      return [buildPoMirrorCandidate(sent), ...prev];
-    });
+    } finally {
+      candidatesMutationInFlightRef.current -= 1;
+    }
 
     const newAudit: AuditEntry = {
       id: `aud-${Date.now().toString(36)}`,
@@ -855,7 +879,64 @@ export default function DashboardPage() {
       createdAt: nowIso,
     };
     setAuditEntries((prev) => [newAudit, ...prev]);
+
+    if (!poOk || !mirrorOk) {
+      throw new Error(
+        'Save nahi ho paya (network issue). Record retry ho raha hai — kuch second me Compliance ko dikh jayega, ya dobara Send dabayein.'
+      );
+    }
   };
+
+  // Self-Healing: if a PO record is marked "sent" but its Collection Hub mirror
+  // candidate is missing from the list (a failed persist once silently lost it),
+  // recreate the mirror. Re-verified against the cloud PO list first so a record
+  // deleted by another client is never resurrected. Ids are deterministic
+  // (`po-<recordId>`), so concurrent repairs from two clients converge.
+  const mirrorRepairIdsRef = useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    if (!candidatesLoaded) return;
+    if (candidatesMutationInFlightRef.current > 0) return;
+    const missing = poRecords.filter(
+      (r) => r.submittedToAccountsAt && !candidates.some((c) => c.poRecordId === r.id)
+    );
+    const toCheck = missing.filter((r) => !mirrorRepairIdsRef.current.has(r.id));
+    if (toCheck.length === 0) return;
+    toCheck.forEach((r) => mirrorRepairIdsRef.current.add(r.id));
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/po-records');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (cancelled) return;
+        const fresh: PoPlacementRecord[] = Array.isArray(data?.poRecords) ? data.poRecords : [];
+        const stillSent = toCheck.filter((r) =>
+          fresh.some((p) => p.id === r.id && p.submittedToAccountsAt)
+        );
+        if (stillSent.length === 0) return;
+        await updateAndPersistCandidates((prev) => {
+          let next = prev;
+          stillSent.forEach((r) => {
+            if (next.some((c) => c.poRecordId === r.id)) return;
+            const sent = fresh.find((p) => p.id === r.id) || r;
+            next = [buildPoMirrorCandidate(sent), ...next];
+          });
+          return next;
+        });
+      } catch (e) {
+        console.error('PO mirror self-heal failed:', e);
+      } finally {
+        // Allow a retry on a later sync if the repair POST failed and the
+        // mirror is still missing (delay avoids hammering on failures).
+        setTimeout(() => {
+          toCheck.forEach((r) => mirrorRepairIdsRef.current.delete(r.id));
+        }, 5000);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [poRecords, candidates]);
 
   // MM deletes a PO record — removes it from the Supabase cloud DB by record id
   // (dedicated DELETE action avoids stale-client-list races) plus the Collection Hub mirror

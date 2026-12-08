@@ -23,17 +23,20 @@ export const PoSendModal: React.FC<PoSendModalProps> = ({
   onConfirmSend,
 }) => {
   const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!isOpen || !record) return null;
 
   const handleConfirm = async () => {
     try {
       setIsSending(true);
+      setError(null);
       await onConfirmSend(record.id);
       setIsSending(false);
       onClose();
-    } catch (e) {
+    } catch (e: any) {
       console.error('PO record send failed:', e);
+      setError(e?.message || 'Save nahi ho paya. Please try again.');
       setIsSending(false);
     }
   };
@@ -154,6 +157,14 @@ export const PoSendModal: React.FC<PoSendModalProps> = ({
             </span>
           </div>
         </div>
+
+        {/* Error Message */}
+        {error && (
+          <div className="my-3 px-3 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-start gap-2">
+            <span className="mt-0.5">⚠</span>
+            <span>{error}</span>
+          </div>
+        )}
 
         {/* Action Buttons */}
         <div className="flex items-center gap-3 pt-1">
