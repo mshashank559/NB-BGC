@@ -34,7 +34,7 @@ interface PoFormModalProps {
   onSave: (
     draft: PoPlacementRecord,
     changedFieldKeys: string[],
-    fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter'; fileName: string }>
+    fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter' | 'agreement'; fileName: string }>
   ) => void;
 }
 
@@ -99,7 +99,8 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
 
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [offerLetterFile, setOfferLetterFile] = useState<File | null>(null);
-  const [fileErrors, setFileErrors] = useState<{ resume?: string; offer?: string }>({});
+  const [agreementFile, setAgreementFile] = useState<File | null>(null);
+  const [fileErrors, setFileErrors] = useState<{ resume?: string; offer?: string; agreement?: string }>({});
   const [readingFiles, setReadingFiles] = useState(false);
 
   const [errors, setErrors] = useState<PoFieldErrors>({});
@@ -108,6 +109,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
 
   const resumeInputRef = useRef<HTMLInputElement>(null);
   const offerInputRef = useRef<HTMLInputElement>(null);
+  const agreementInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -117,6 +119,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
     setDuplicateConfirmed(false);
     setResumeFile(null);
     setOfferLetterFile(null);
+    setAgreementFile(null);
     if (mode === 'EDIT' && record) {
       setCandidateName(record.candidateName);
       setSeniorRecruiterName(record.seniorRecruiterName);
@@ -150,28 +153,34 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleFilePick = (docKind: 'resume' | 'offer', file: File | null) => {
+  const handleFilePick = (docKind: 'resume' | 'offer' | 'agreement', file: File | null) => {
     if (!file) return;
-    const kind = docKind === 'resume' ? 'placed_resume' : 'offer_letter';
+    const kind =
+      docKind === 'resume' ? 'placed_resume' : docKind === 'offer' ? 'offer_letter' : 'agreement';
     const fileError = validatePoDocument(file.name, file.size, kind);
     setFileErrors((prev) => ({
       ...prev,
-      [docKind === 'resume' ? 'resume' : 'offer']: fileError || undefined,
+      [docKind]: fileError || undefined,
     }));
     if (fileError) {
       if (docKind === 'resume') {
         setResumeFile(null);
         if (resumeInputRef.current) resumeInputRef.current.value = '';
-      } else {
+      } else if (docKind === 'offer') {
         setOfferLetterFile(null);
         if (offerInputRef.current) offerInputRef.current.value = '';
+      } else {
+        setAgreementFile(null);
+        if (agreementInputRef.current) agreementInputRef.current.value = '';
       }
       return;
     }
     if (docKind === 'resume') {
       setResumeFile(file);
-    } else {
+    } else if (docKind === 'offer') {
       setOfferLetterFile(file);
+    } else {
+      setAgreementFile(file);
     }
   };
 
@@ -218,12 +227,13 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
       personalEmail,
       hasPlacedResume: mode === 'EDIT' ? !!record?.placedResumeDataUrl || !!resumeFile : !!resumeFile,
       hasOfferLetter: mode === 'EDIT' ? !!record?.offerLetterDataUrl || !!offerLetterFile : !!offerLetterFile,
+      hasAgreement: mode === 'EDIT' ? !!record?.agreementDataUrl || !!agreementFile : !!agreementFile,
     });
     if (Object.keys(fieldErrors).length > 0) {
       setErrors(fieldErrors);
       return;
     }
-    if (fileErrors.resume || fileErrors.offer) {
+    if (fileErrors.resume || fileErrors.offer || fileErrors.agreement) {
       return;
     }
 
@@ -236,7 +246,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
       const nowIso = new Date().toISOString();
       const isEdit = mode === 'EDIT' && record;
       const documentVersions = isEdit ? [...record.documentVersions] : [];
-      const fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter'; fileName: string }> = [];
+      const fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter' | 'agreement'; fileName: string }> = [];
 
       // Archive + replace resume
       let placedResumeName = isEdit ? record.placedResumeName : '';
@@ -284,6 +294,29 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
         fileReplacements.push({ docType: 'offer_letter', fileName: offerLetterFile.name });
       }
 
+      // Archive + replace agreement
+      let agreementName = isEdit ? record.agreementName || '' : '';
+      let agreementType = isEdit ? record.agreementType || '' : '';
+      let agreementDataUrl = isEdit ? record.agreementDataUrl || '' : '';
+      if (agreementFile) {
+        if (isEdit && record.agreementDataUrl) {
+          documentVersions.push({
+            docType: 'agreement',
+            version: documentVersions.filter((v) => v.docType === 'agreement').length + 1,
+            fileName: record.agreementName || '',
+            fileType: record.agreementType || '',
+            uploadedAt: nowIso,
+            uploadedByName: currentUser.name,
+            uploadedByRole: currentUser.role,
+            dataUrl: record.agreementDataUrl,
+          });
+        }
+        agreementDataUrl = await readFileAsDataUrl(agreementFile);
+        agreementName = agreementFile.name;
+        agreementType = agreementFile.type || 'application/octet-stream';
+        fileReplacements.push({ docType: 'agreement', fileName: agreementFile.name });
+      }
+
       // Detect changed fields (field-level merge + audit trail)
       const draftBase: PoPlacementRecord = isEdit
         ? { ...record }
@@ -310,6 +343,9 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
             offerLetterName: '',
             offerLetterType: '',
             offerLetterDataUrl: '',
+            agreementName: '',
+            agreementType: '',
+            agreementDataUrl: '',
             documentVersions,
             auditTrail: [],
             changedFieldsByMarketing: [],
@@ -391,6 +427,9 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
         offerLetterName,
         offerLetterType,
         offerLetterDataUrl,
+        agreementName,
+        agreementType,
+        agreementDataUrl,
         documentVersions,
         auditTrail: isEdit ? [...record.auditTrail, ...newAudit] : [
           {
@@ -552,7 +591,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
           </div>
 
           {/* Section: Documents */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {(
               [
                 {
@@ -576,6 +615,17 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
                   error: errors.offerLetter || fileErrors.offer,
                   inputRef: offerInputRef,
                   onPick: (f: File | null) => handleFilePick('offer', f),
+                },
+                {
+                  key: 'agreement' as const,
+                  label: 'Agreement',
+                  requiredText: 'PDF, DOC, DOCX, PNG, JPG — max 10MB',
+                  accept: '.pdf,.doc,.docx,.png,.jpg,.jpeg',
+                  file: agreementFile,
+                  existingName: mode === 'EDIT' ? record?.agreementName : undefined,
+                  error: errors.agreement || fileErrors.agreement,
+                  inputRef: agreementInputRef,
+                  onPick: (f: File | null) => handleFilePick('agreement', f),
                 },
               ]
             ).map((doc) => (

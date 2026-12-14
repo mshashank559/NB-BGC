@@ -769,6 +769,7 @@ export default function DashboardPage() {
       poIntakeDateOfPlacement: record.dateOfPlacement,
       poIntakeResumeName: record.placedResumeName,
       poIntakeOfferLetterName: record.offerLetterName,
+      poIntakeAgreementName: record.agreementName || existing?.poIntakeAgreementName || '',
       poIntakeMarketingManager: record.marketingManagerName,
     };
 

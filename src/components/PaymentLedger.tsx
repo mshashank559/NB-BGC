@@ -63,11 +63,9 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
   searchQuery,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'DRAFT' | 'SUBMITTED' | 'CLOSED' | 'OVERDUE'>('ALL');
-  // 'CURRENT' = auto-rotating default (current month + current year, e.g. Dec 2026).
-  // 'ALL' = no month filter. Otherwise '01'..'12' filters that month across years.
-  const [monthFilter, setMonthFilter] = useState<string>('CURRENT');
+  // 'ALL' = no month filter (default). Otherwise '01'..'12' filters that month across years.
+  const [monthFilter, setMonthFilter] = useState<string>('ALL');
   const [dateFilter, setDateFilter] = useState<string>('');
-  const currentMonthValue = String(new Date().getMonth() + 1).padStart(2, '0');
   const [candidateToDelete, setCandidateToDelete] = useState<CandidateRecord | null>(null);
 
   const scopedCandidates = candidates.filter((cand) => {
@@ -97,18 +95,14 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
     }
 
     // Month / calendar filter on Joining Date (all roles).
-    // Default ('CURRENT') shows only the current month + year, e.g. Dec 2026,
-    // and rotates automatically as months change.
+    // Default ('ALL') shows every record regardless of joining month — newest
+    // records appear at the top of the ledger (sorted below).
     if (dateFilter) {
       if (getJoiningDate(cand) !== dateFilter) return false;
     } else if (monthFilter !== 'ALL') {
       const joining = getJoiningDate(cand);
       if (!joining) return false;
-      if (monthFilter === 'CURRENT') {
-        const now = new Date();
-        const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
-        if (joining.slice(5, 7) !== currentMonth) return false;
-      } else if (joining.slice(5, 7) !== monthFilter) {
+      if (joining.slice(5, 7) !== monthFilter) {
         return false;
       }
     }
@@ -125,6 +119,15 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
     return true;
   });
 
+  // Newest-first ledger: the most recently created/updated candidate (e.g. a PO
+  // mirror the moment a Marketing Manager presses Send) always sits on top and
+  // older rows shift down.
+  const sortedCandidates = [...filteredCandidates].sort((a, b) => {
+    const ts = (c: CandidateRecord) =>
+      new Date(c.updatedAt || c.submittedAt || c.createdAt || 0).getTime();
+    return ts(b) - ts(a);
+  });
+
   return (
     <div className="glass-card rounded-[26px] p-6 ambient-blue">
       {/* Table Header & Filter Capsules */}
@@ -137,7 +140,7 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                 : 'Candidate Compliance & Payment Ledger'}
             </span>
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold border border-slate-200 dark:border-slate-700">
-              {filteredCandidates.length} Records
+              {sortedCandidates.length} Records
             </span>
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
@@ -154,8 +157,8 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
           <div className="relative">
             <CalendarDays className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
             <select
-              value={monthFilter === 'CURRENT' ? currentMonthValue : monthFilter}
-              onChange={(e) => setMonthFilter(e.target.value === currentMonthValue ? 'CURRENT' : e.target.value)}
+              value={monthFilter}
+              onChange={(e) => setMonthFilter(e.target.value)}
               aria-label="Filter by joining month"
               className="pl-8 pr-7 py-1.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer appearance-none"
             >
@@ -280,14 +283,14 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
           )}
 
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {filteredCandidates.length === 0 ? (
+            {sortedCandidates.length === 0 ? (
               <tr>
                 <td colSpan={userRole === 'COMPLIANCE_MANAGER' ? 21 : 11} className="py-12 text-center text-slate-400 font-medium">
                   No candidate records found in your current scope.
                 </td>
               </tr>
             ) : (
-              filteredCandidates.map((cand) => {
+              sortedCandidates.map((cand) => {
                 const installments = cand.paymentPlan?.installments || [];
 
                 if (userRole === 'COMPLIANCE_MANAGER') {

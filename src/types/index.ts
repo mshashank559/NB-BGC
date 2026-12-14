@@ -179,6 +179,7 @@ export interface CandidateRecord {
   poIntakeDateOfPlacement?: string;
   poIntakeResumeName?: string;
   poIntakeOfferLetterName?: string;
+  poIntakeAgreementName?: string;
   poIntakeMarketingManager?: string;
 }
 
@@ -275,7 +276,7 @@ export interface InvoiceRecord {
 
 export type W2EmploymentType = 'W2-Internal' | 'W2-Vendor' | 'C2C' | '1099';
 
-export type PoDocumentType = 'placed_resume' | 'offer_letter';
+export type PoDocumentType = 'placed_resume' | 'offer_letter' | 'agreement';
 
 /** A previous version of an uploaded document (kept on every replacement). */
 export interface PoDocumentVersion {
@@ -346,6 +347,10 @@ export interface PoPlacementRecord {
   offerLetterName: string;
   offerLetterType: string;
   offerLetterDataUrl: string;
+  // 16. Agreement document (optional for records created before this field existed)
+  agreementName?: string;
+  agreementType?: string;
+  agreementDataUrl?: string;
 
   // Version history of replaced documents (archived copies)
   documentVersions: PoDocumentVersion[];

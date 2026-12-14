@@ -241,6 +241,10 @@ export const CandidateDetailModal: React.FC<CandidateDetailModalProps> = ({
                   <span className="text-slate-400 block text-[10px]">Offer Letter</span>
                   <strong className="text-slate-800 break-all">{candidate.poIntakeOfferLetterName || '—'}</strong>
                 </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Agreement</span>
+                  <strong className="text-slate-800 break-all">{candidate.poIntakeAgreementName || '—'}</strong>
+                </div>
               </div>
             </div>
           )}

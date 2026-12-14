@@ -34,12 +34,12 @@ interface MarketingManagerHubProps {
   onCreateRecord: (
     draft: PoPlacementRecord,
     changedFieldKeys: string[],
-    fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter'; fileName: string }>
+    fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter' | 'agreement'; fileName: string }>
   ) => void;
   onUpdateRecord: (
     draft: PoPlacementRecord,
     changedFieldKeys: string[],
-    fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter'; fileName: string }>
+    fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter' | 'agreement'; fileName: string }>
   ) => void;
   onDeleteRecord: (recordId: string) => void;
   onSendToAccounts: (recordId: string) => void;
@@ -148,7 +148,7 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
   const handleSave = (
     draft: PoPlacementRecord,
     changedFieldKeys: string[],
-    fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter'; fileName: string }>
+    fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter' | 'agreement'; fileName: string }>
   ) => {
     if (editingRecord) {
       onUpdateRecord(draft, changedFieldKeys, fileReplacements);
@@ -581,6 +581,14 @@ export const PoRecordDetailModal: React.FC<{
               >
                 <FileText className="w-3.5 h-3.5" /> View Offer Letter
               </button>
+              {record.agreementDataUrl && (
+                <button
+                  onClick={() => openDoc(record.agreementName || '', record.agreementDataUrl || '')}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" /> View Agreement
+                </button>
+              )}
             </div>
             {record.documentVersions.length > 0 && (
               <div>
@@ -592,7 +600,7 @@ export const PoRecordDetailModal: React.FC<{
                     <div key={`${v.docType}-${v.version}-${i}`} className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70">
                       <span className="text-[11px] font-bold truncate">{v.fileName}</span>
                       <span className="text-[10px] text-slate-400 ml-2 flex-shrink-0">
-                        {v.docType === 'placed_resume' ? 'Resume' : 'Offer'} v{v.version} · {v.uploadedAt.slice(0, 10)}
+                        {v.docType === 'placed_resume' ? 'Resume' : v.docType === 'agreement' ? 'Agreement' : 'Offer'} v{v.version} · {v.uploadedAt.slice(0, 10)}
                       </span>
                     </div>
                   ))}

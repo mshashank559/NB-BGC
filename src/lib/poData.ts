@@ -27,6 +27,8 @@ export const OFFER_LETTER_ALLOWED_EXTENSIONS = [
   '.jpeg',
 ];
 
+export const AGREEMENT_ALLOWED_EXTENSIONS = OFFER_LETTER_ALLOWED_EXTENSIONS;
+
 export interface PoFieldErrors {
   [fieldKey: string]: string;
 }
@@ -54,6 +56,7 @@ export interface PoFormInput {
   personalEmail: string;
   hasPlacedResume: boolean;
   hasOfferLetter: boolean;
+  hasAgreement: boolean;
 }
 
 /**
@@ -147,6 +150,9 @@ export function validatePoForm(
   if (!input.hasOfferLetter) {
     errors.offerLetter = 'Offer letter is required.';
   }
+  if (!input.hasAgreement) {
+    errors.agreement = 'Agreement is required.';
+  }
 
   return errors;
 }
@@ -158,12 +164,12 @@ export function validatePoForm(
 export function validatePoDocument(
   fileName: string,
   fileSize: number,
-  docKind: 'placed_resume' | 'offer_letter'
+  docKind: 'placed_resume' | 'offer_letter' | 'agreement'
 ): string | null {
   const allowed =
     docKind === 'placed_resume'
       ? RESUME_ALLOWED_EXTENSIONS
-      : OFFER_LETTER_ALLOWED_EXTENSIONS;
+      : AGREEMENT_ALLOWED_EXTENSIONS;
   const lower = fileName.toLowerCase();
   const hasValidExtension = allowed.some((ext) => lower.endsWith(ext));
   if (!hasValidExtension) {
