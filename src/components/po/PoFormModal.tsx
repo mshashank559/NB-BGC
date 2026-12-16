@@ -14,10 +14,6 @@ import {
   CalendarDays,
   GraduationCap,
   Users,
-  ShieldCheck,
-  Plus,
-  Trash2,
-  CheckCircle2,
 } from 'lucide-react';
 import { PoPlacementRecord, User, W2EmploymentType } from '../../types';
 import {
@@ -101,24 +97,6 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
   const [contactNumber, setContactNumber] = useState('');
   const [personalEmail, setPersonalEmail] = useState('');
 
-  // BGC fields — same shared BGC record Compliance reviews (mirrored on send)
-  const [poType, setPoType] = useState('1 st');
-  const [upfrontAmount, setUpfrontAmount] = useState('');
-  const [bgcOfferAmount, setBgcOfferAmount] = useState('');
-  const [isBgcOfferSplitOpen, setIsBgcOfferSplitOpen] = useState(false);
-  const [bgcOfferSplits, setBgcOfferSplits] = useState<Array<{ number: number; amount: number; dueDate: string }>>([]);
-  const [onOfferPaymentDate, setOnOfferPaymentDate] = useState('');
-  const [totalSlotAmount, setTotalSlotAmount] = useState('');
-  const [isOneShot, setIsOneShot] = useState(false);
-  const [bgcSlots, setBgcSlots] = useState<Array<{ number: number; amount: number; dueDate: string }>>([]);
-  const [bgcDoneBy, setBgcDoneBy] = useState('');
-  const [clientEmployerName, setClientEmployerName] = useState('');
-  const [bgcCompanyName, setBgcCompanyName] = useState('');
-  const [bgcStartDate, setBgcStartDate] = useState('');
-  const [bgcEndDate, setBgcEndDate] = useState('');
-  const [emailReferenceGiven, setEmailReferenceGiven] = useState<'Yes' | 'No'>('Yes');
-  const [phoneReferenceGiven, setPhoneReferenceGiven] = useState<'Yes' | 'No'>('Yes');
-
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [offerLetterFile, setOfferLetterFile] = useState<File | null>(null);
   const [agreementFile, setAgreementFile] = useState<File | null>(null);
@@ -156,30 +134,6 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
       setDateOfJoining(record.dateOfJoining || '');
       setContactNumber(record.contactNumber);
       setPersonalEmail(record.personalEmail);
-      setPoType(record.poType || '1 st');
-      setUpfrontAmount(record.upfrontAmount !== undefined ? String(record.upfrontAmount) : '');
-      setBgcOfferAmount(record.bgcOfferAmount !== undefined ? String(record.bgcOfferAmount) : '');
-      setIsBgcOfferSplitOpen(!!record.bgcOfferSplits && record.bgcOfferSplits.length > 0);
-      setBgcOfferSplits(
-        record.bgcOfferSplits
-          ? record.bgcOfferSplits.map((s) => ({ number: s.number, amount: s.amount, dueDate: s.dueDate }))
-          : []
-      );
-      setOnOfferPaymentDate(record.onOfferPaymentDate || '');
-      setTotalSlotAmount(record.totalSlotAmount !== undefined ? String(record.totalSlotAmount) : '');
-      setIsOneShot(!!record.isOneShotPayment);
-      setBgcSlots(
-        record.bgcSlots
-          ? record.bgcSlots.map((s) => ({ number: s.number, amount: s.amount, dueDate: s.dueDate }))
-          : []
-      );
-      setBgcDoneBy(record.bgcDoneBy || '');
-      setClientEmployerName(record.clientEmployerName || '');
-      setBgcCompanyName(record.bgcCompanyName || '');
-      setBgcStartDate(record.bgcStartDate || '');
-      setBgcEndDate(record.bgcEndDate || '');
-      setEmailReferenceGiven(record.emailReferenceGiven === 'No' ? 'No' : 'Yes');
-      setPhoneReferenceGiven(record.phoneReferenceGiven === 'No' ? 'No' : 'Yes');
     } else {
       setCandidateName('');
       setSeniorRecruiterName('');
@@ -194,22 +148,6 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
       setDateOfJoining('');
       setContactNumber('');
       setPersonalEmail('');
-      setPoType('1 st');
-      setUpfrontAmount('');
-      setBgcOfferAmount('');
-      setIsBgcOfferSplitOpen(false);
-      setBgcOfferSplits([]);
-      setOnOfferPaymentDate('');
-      setTotalSlotAmount('');
-      setIsOneShot(false);
-      setBgcSlots([]);
-      setBgcDoneBy('');
-      setClientEmployerName('');
-      setBgcCompanyName('');
-      setBgcStartDate('');
-      setBgcEndDate('');
-      setEmailReferenceGiven('Yes');
-      setPhoneReferenceGiven('Yes');
     }
   }, [isOpen, mode, record]);
 
@@ -269,72 +207,6 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
     return false;
   };
 
-  // --- BGC slot helpers (same structure as the Compliance BGC form) ---
-  const baseSlotDate = dateOfJoining || dateOfPlacement || new Date().toISOString().slice(0, 10);
-
-  const autoSplitSlots = (count: number) => {
-    const total = Number(totalSlotAmount) || 0;
-    const per = count > 0 ? Math.round((total / count) * 100) / 100 : 0;
-    const start = new Date(`${baseSlotDate}T00:00:00`);
-    setBgcSlots(
-      Array.from({ length: count }, (_, i) => {
-        const due = new Date(start);
-        due.setMonth(due.getMonth() + i);
-        return {
-          number: i + 1,
-          amount: per,
-          dueDate: Number.isNaN(due.getTime()) ? '' : due.toISOString().slice(0, 10),
-        };
-      })
-    );
-  };
-
-  const addSlot = () => {
-    setBgcSlots((prev) => [
-      ...prev,
-      { number: prev.length + 1, amount: prev.length === 0 ? Number(totalSlotAmount) || 0 : 0, dueDate: '' },
-    ]);
-  };
-
-  const removeSlot = (index: number) => {
-    setBgcSlots((prev) => prev.filter((_, i) => i !== index).map((s, i) => ({ ...s, number: i + 1 })));
-  };
-
-  const handleSlotChange = (index: number, field: 'amount' | 'dueDate', value: string) => {
-    setBgcSlots((prev) =>
-      prev.map((s, i) =>
-        i === index ? { ...s, [field]: field === 'amount' ? Number(value) || 0 : value } : s
-      )
-    );
-  };
-
-  const bgcOfferSplitsTotal = () => bgcOfferSplits.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
-
-  const autoSplitBgcOffer = (count: number) => {
-    const target = Number(bgcOfferAmount) || 0;
-    const per = count > 0 ? Math.round((target / count) * 100) / 100 : 0;
-    setBgcOfferSplits(Array.from({ length: count }, (_, i) => ({ number: i + 1, amount: per, dueDate: '' })));
-  };
-
-  const addBgcOfferSplit = () => {
-    setBgcOfferSplits((prev) => [
-      ...prev,
-      { number: prev.length + 1, amount: prev.length === 0 ? Number(bgcOfferAmount) || 0 : 0, dueDate: '' },
-    ]);
-  };
-
-  const removeBgcOfferSplit = (index: number) => {
-    setBgcOfferSplits((prev) => prev.filter((_, i) => i !== index).map((s, i) => ({ ...s, number: i + 1 })));
-  };
-
-  const handleBgcOfferSplitChange = (index: number, field: 'amount' | 'dueDate', value: string) => {
-    setBgcOfferSplits((prev) =>
-      prev.map((s, i) =>
-        i === index ? { ...s, [field]: field === 'amount' ? Number(value) || 0 : value } : s
-      )
-    );
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
@@ -356,11 +228,6 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
       hasPlacedResume: mode === 'EDIT' ? !!record?.placedResumeDataUrl || !!resumeFile : !!resumeFile,
       hasOfferLetter: mode === 'EDIT' ? !!record?.offerLetterDataUrl || !!offerLetterFile : !!offerLetterFile,
       hasAgreement: mode === 'EDIT' ? !!record?.agreementDataUrl || !!agreementFile : !!agreementFile,
-      upfrontAmount: upfrontAmount === '' ? undefined : Number(upfrontAmount),
-      bgcOfferAmount: bgcOfferAmount === '' ? undefined : Number(bgcOfferAmount),
-      totalSlotAmount: totalSlotAmount === '' ? undefined : Number(totalSlotAmount),
-      isOneShotPayment: isOneShot,
-      bgcSlots,
     });
     if (Object.keys(fieldErrors).length > 0) {
       setErrors(fieldErrors);
@@ -500,22 +367,6 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
         ['dateOfJoining', dateOfJoining],
         ['contactNumber', contactNumber.trim()],
         ['personalEmail', personalEmail.trim().toLowerCase()],
-        ['poType', poType],
-        ['upfrontAmount', String(Number(upfrontAmount) || 0)],
-        ['bgcOfferAmount', String(Number(bgcOfferAmount) || 0)],
-        ['onOfferPaymentDate', onOfferPaymentDate],
-        ['totalSlotAmount', String(Number(totalSlotAmount) || 0)],
-        ['totalSlotNumber', String(isOneShot ? 1 : bgcSlots.length)],
-        ['isOneShotPayment', String(isOneShot)],
-        ['bgcSlots', JSON.stringify(bgcSlots)],
-        ['bgcOfferSplits', JSON.stringify(bgcOfferSplits)],
-        ['bgcDoneBy', bgcDoneBy],
-        ['clientEmployerName', clientEmployerName.trim()],
-        ['bgcCompanyName', bgcCompanyName.trim()],
-        ['bgcStartDate', bgcStartDate],
-        ['bgcEndDate', bgcEndDate],
-        ['emailReferenceGiven', emailReferenceGiven],
-        ['phoneReferenceGiven', phoneReferenceGiven],
       ];
 
       const changedFieldKeys: string[] = [];
@@ -570,22 +421,6 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
         dateOfJoining: nextValues[10][1] || undefined,
         contactNumber: nextValues[11][1],
         personalEmail: nextValues[12][1],
-        poType: nextValues[13][1],
-        upfrontAmount: Number(nextValues[14][1]),
-        bgcOfferAmount: Number(nextValues[15][1]),
-        onOfferPaymentDate: nextValues[16][1],
-        totalSlotAmount: Number(nextValues[17][1]),
-        totalSlotNumber: Number(nextValues[18][1]),
-        isOneShotPayment: nextValues[19][1] === 'true',
-        bgcSlots,
-        bgcOfferSplits,
-        bgcDoneBy: nextValues[21][1],
-        clientEmployerName: nextValues[22][1],
-        bgcCompanyName: nextValues[23][1],
-        bgcStartDate: nextValues[24][1],
-        bgcEndDate: nextValues[25][1],
-        emailReferenceGiven: nextValues[26][1] as 'Yes' | 'No',
-        phoneReferenceGiven: nextValues[27][1] as 'Yes' | 'No',
         placedResumeName,
         placedResumeType,
         placedResumeDataUrl,
@@ -750,7 +585,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
             <Field label="Date of Placement" required error={errors.dateOfPlacement} highlight={errors.dateOfPlacement}>
               <input type="date" value={dateOfPlacement} min={dateOfEnrollment || undefined} onChange={(e) => setDateOfPlacement(e.target.value)} className={inputCls} />
             </Field>
-            <Field label="Date of Joining" required error={errors.dateOfJoining} highlight={errors.dateOfJoining}>
+            <Field label="Date of Joining (Optional)" error={errors.dateOfJoining} highlight={errors.dateOfJoining}>
               <input type="date" value={dateOfJoining} min={dateOfEnrollment || undefined} onChange={(e) => setDateOfJoining(e.target.value)} className={inputCls} />
             </Field>
           </div>
@@ -828,285 +663,6 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
                 {errText(doc.error)}
               </div>
             ))}
-          </div>
-
-          {/* Section: BGC & Financial Details (shared BGC record — Compliance & Accounts see this) */}
-          <div className="pt-3 mt-1 border-t border-slate-100 dark:border-slate-800">
-            <div className="flex flex-wrap items-center gap-2 mb-3">
-              <ShieldCheck className="w-4 h-4 text-violet-600 dark:text-violet-400" />
-              <h4 className="text-xs font-black tracking-wide text-slate-800 dark:text-slate-200 uppercase">
-                BGC &amp; Financial Details
-              </h4>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-900">
-                Shared with Compliance &amp; Accounts
-              </span>
-            </div>
-
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <Field label="PO Type" required error={errors.poType} highlight={errors.poType}>
-                  <select value={poType} onChange={(e) => setPoType(e.target.value)} className={inputCls}>
-                    <option value="1 st">1 st</option>
-                    <option value="2 nd">2 nd</option>
-                    <option value="3 rd">3 rd</option>
-                    <option value="BGC">BGC</option>
-                  </select>
-                </Field>
-                <Field label="Upfront Amount ($)" required error={errors.upfrontAmount} highlight={errors.upfrontAmount}>
-                  <input type="number" min={0} value={upfrontAmount} onChange={(e) => setUpfrontAmount(e.target.value)} placeholder="e.g. 2500" className={inputCls} />
-                </Field>
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className={`${labelCls} mb-0`}>
-                      BGC / OFFER Amount ($) <span className="text-rose-500">*</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setIsBgcOfferSplitOpen((v) => !v)}
-                      className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3" />
-                      {isBgcOfferSplitOpen ? 'Hide Splits' : 'Add Split'}
-                    </button>
-                  </div>
-                  <input type="number" min={0} value={bgcOfferAmount} onChange={(e) => setBgcOfferAmount(e.target.value)} placeholder="e.g. 2000" className={inputCls} />
-                  {errText(errors.bgcOfferAmount)}
-                  {isBgcOfferSplitOpen && bgcOfferSplits.length > 0 && (
-                    <p className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-1">
-                      Split into {bgcOfferSplits.length} parts (${bgcOfferSplitsTotal().toLocaleString()})
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* BGC / Offer Amount Splits Panel */}
-              {isBgcOfferSplitOpen && (
-                <div className="p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-900/50 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-extrabold text-indigo-900 dark:text-indigo-300">
-                      BGC / Offer Amount Splits
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] text-slate-400 font-semibold mr-1">Presets:</span>
-                      <button type="button" onClick={() => autoSplitBgcOffer(2)} className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-indigo-50 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold border border-indigo-200 dark:border-indigo-800 cursor-pointer">
-                        2 Splits
-                      </button>
-                      <button type="button" onClick={() => autoSplitBgcOffer(3)} className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-indigo-50 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold border border-indigo-200 dark:border-indigo-800 cursor-pointer">
-                        3 Splits
-                      </button>
-                      <button type="button" onClick={addBgcOfferSplit} className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer">
-                        <Plus className="w-3 h-3" /> Add Split
-                      </button>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                    {bgcOfferSplits.map((split, index) => (
-                      <div key={index} className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-950 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-extrabold text-indigo-900 dark:text-indigo-300">Split #{split.number}</span>
-                          <button type="button" onClick={() => removeBgcOfferSplit(index)} title="Remove split" className="text-slate-400 hover:text-rose-500 cursor-pointer">
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Split Amount ($)</label>
-                          <input type="number" min={0} value={split.amount ?? ''} onChange={(e) => handleBgcOfferSplitChange(index, 'amount', e.target.value)} className="w-full px-2 py-1 text-xs rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold" />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Due Date</label>
-                          <input type="date" value={split.dueDate || ''} onChange={(e) => handleBgcOfferSplitChange(index, 'dueDate', e.target.value)} className="w-full px-2 py-1 text-[11px] rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between text-[11px] px-3 py-1.5 rounded-lg bg-white/90 dark:bg-slate-900/90 border border-indigo-200/60 dark:border-slate-800">
-                    <span className="text-slate-600 dark:text-slate-300 font-medium">
-                      Total Allocated: <strong className="text-indigo-700 dark:text-indigo-300">${bgcOfferSplitsTotal().toLocaleString()}</strong>
-                    </span>
-                    {bgcOfferSplitsTotal() === (Number(bgcOfferAmount) || 0) ? (
-                      <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Splits Match BGC Amount
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setBgcOfferAmount(String(bgcOfferSplitsTotal()))}
-                        className="px-2 py-0.5 rounded-md bg-indigo-100 hover:bg-indigo-200 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 text-[10px] font-bold cursor-pointer"
-                      >
-                        Sync BGC Amount to Splits
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <Field label="On Offer Payment Date" error={errors.onOfferPaymentDate}>
-                  <input type="date" value={onOfferPaymentDate} onChange={(e) => setOnOfferPaymentDate(e.target.value)} className={inputCls} />
-                </Field>
-                <Field label="Total Slot Amount ($)" required error={errors.totalSlotAmount} highlight={errors.totalSlotAmount}>
-                  <input type="number" min={0} value={totalSlotAmount} onChange={(e) => setTotalSlotAmount(e.target.value)} placeholder="e.g. 8800" className={inputCls} />
-                </Field>
-                <Field label="Total Slot Number">
-                  <input type="number" value={isOneShot ? 1 : bgcSlots.length} readOnly className={`${inputCls} bg-slate-100 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400`} />
-                </Field>
-              </div>
-
-              {/* Payment Structure: Multi-Slot vs One-Shot */}
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Payment Structure:</span>
-                    <div className="flex items-center gap-1 bg-slate-200/80 dark:bg-slate-700/80 p-0.5 rounded-xl text-[11px] font-bold">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsOneShot(false);
-                          if (bgcSlots.length === 0) autoSplitSlots(4);
-                        }}
-                        className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${!isOneShot ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
-                      >
-                        Multi-Slot Installments
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsOneShot(true)}
-                        className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${isOneShot ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
-                      >
-                        One-Shot Full Payment
-                      </button>
-                    </div>
-                  </div>
-                  {!isOneShot && (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] text-slate-400 font-semibold">Presets:</span>
-                      {[2, 3, 4, 5].map((cnt) => (
-                        <button
-                          key={cnt}
-                          type="button"
-                          onClick={() => autoSplitSlots(cnt)}
-                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
-                            bgcSlots.length === cnt
-                              ? 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950 dark:text-cyan-400'
-                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          {cnt} Slots
-                        </button>
-                      ))}
-                      <button type="button" onClick={addSlot} className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer ml-1">
-                        <Plus className="w-3 h-3" /> Add Slot
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {isOneShot ? (
-                  <div className="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 flex items-center justify-between text-xs">
-                    <div>
-                      <span className="font-bold text-blue-950 dark:text-cyan-300 block">Single Lump Sum Payment</span>
-                      <span className="text-slate-500 dark:text-slate-400 text-[11px]">Due Date: {dateOfJoining || baseSlotDate}</span>
-                    </div>
-                    <span className="text-base font-black text-blue-700 dark:text-cyan-400">
-                      ${(Number(totalSlotAmount) || 0).toLocaleString()}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {bgcSlots.length === 0 ? (
-                      <div className="p-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 text-center">
-                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                          No installment slots configured — use a preset or Add Slot.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-                        {bgcSlots.map((slot, index) => (
-                          <div key={index} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs space-y-2">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-cyan-400 border border-blue-200 dark:border-blue-800">
-                                Slot #{slot.number}
-                              </span>
-                              <button type="button" onClick={() => removeSlot(index)} title="Delete slot" className="text-slate-400 hover:text-rose-500 cursor-pointer">
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                            <div>
-                              <label className="block text-[10px] text-slate-400 font-medium mb-0.5">Amount ($)</label>
-                              <input type="number" min={0} value={slot.amount ?? ''} onChange={(e) => handleSlotChange(index, 'amount', e.target.value)} className="w-full px-2 py-1 text-xs rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold" />
-                            </div>
-                            <div>
-                              <label className="block text-[10px] text-slate-400 font-medium mb-0.5">Due Date</label>
-                              <input type="date" value={slot.dueDate} onChange={(e) => handleSlotChange(index, 'dueDate', e.target.value)} className="w-full px-2 py-1 text-xs rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between text-[11px] px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                      <span className="text-slate-600 dark:text-slate-300 font-medium">
-                        Total Allocated: <strong>${bgcSlots.reduce((s, i) => s + (Number(i.amount) || 0), 0).toLocaleString()}</strong> across {bgcSlots.length} slot{bgcSlots.length === 1 ? '' : 's'}
-                      </span>
-                      {bgcSlots.length > 0 &&
-                      bgcSlots.reduce((s, i) => s + (Number(i.amount) || 0), 0) === (Number(totalSlotAmount) || 0) &&
-                      bgcSlots.every((s) => s.dueDate) ? (
-                        <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Slots Match Total Amount
-                        </span>
-                      ) : (
-                        errText(errors.bgcSlots)
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* BGC Agency, Employer & Reference Checks (optional) */}
-              <div className="pt-2">
-                <div className="flex items-center justify-between mb-2">
-                  <h5 className="text-[11px] font-black tracking-wide text-amber-700 dark:text-amber-400 uppercase">
-                    BGC Agency, Employer &amp; Reference Checks
-                  </h5>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">Optional</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <Field label="BGC Done By">
-                    <select value={bgcDoneBy} onChange={(e) => setBgcDoneBy(e.target.value)} className={inputCls}>
-                      <option value="">Select</option>
-                      <option value="Imran">Imran</option>
-                      <option value="Deepak">Deepak</option>
-                    </select>
-                  </Field>
-                  <Field label="Client / Employer Name">
-                    <input type="text" value={clientEmployerName} onChange={(e) => setClientEmployerName(e.target.value)} placeholder="e.g. Morgan Stanley / Citi" className={inputCls} />
-                  </Field>
-                  <Field label="BGC Company Name">
-                    <input type="text" value={bgcCompanyName} onChange={(e) => setBgcCompanyName(e.target.value)} placeholder="e.g. FirstAdvantage / HireRight" className={inputCls} />
-                  </Field>
-                  <Field label="BGC Start Date">
-                    <input type="date" value={bgcStartDate} onChange={(e) => setBgcStartDate(e.target.value)} className={inputCls} />
-                  </Field>
-                  <Field label="BGC End Date">
-                    <input type="date" value={bgcEndDate} onChange={(e) => setBgcEndDate(e.target.value)} className={inputCls} />
-                  </Field>
-                  <Field label="Email Reference Given">
-                    <select value={emailReferenceGiven} onChange={(e) => setEmailReferenceGiven(e.target.value as 'Yes' | 'No')} className={inputCls}>
-                      <option value="Yes">Yes</option>
-                      <option value="No">No</option>
-                    </select>
-                  </Field>
-                  <Field label="Phone Reference Given">
-                    <select value={phoneReferenceGiven} onChange={(e) => setPhoneReferenceGiven(e.target.value as 'Yes' | 'No')} className={inputCls}>
-                      <option value="Yes">Yes</option>
-                      <option value="No">No</option>
-                    </select>
-                  </Field>
-                </div>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-2">
-                  BGC Status is read-only for Marketing Managers — Compliance verifies and updates it after review.
-                </p>
-              </div>
-            </div>
           </div>
 
           {/* Footer */}

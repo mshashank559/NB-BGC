@@ -16,6 +16,7 @@ import {
   Send,
   Trash2,
   CheckCircle2,
+  ShieldCheck,
 } from 'lucide-react';
 import { PoPlacementRecord, User } from '../../types';
 import {
@@ -43,6 +44,8 @@ interface MarketingManagerHubProps {
   ) => void;
   onDeleteRecord: (recordId: string) => void;
   onSendToAccounts: (recordId: string) => void;
+  /** Opens the shared BGC Form (same one Compliance uses) for this record's Collection Hub candidate. */
+  onOpenBgcForm?: (recordId: string) => void;
   /** Read-only oversight mode (Admin): hides create/edit/delete/send actions. */
   readOnly?: boolean;
 }
@@ -57,6 +60,7 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
   onUpdateRecord,
   onDeleteRecord,
   onSendToAccounts,
+  onOpenBgcForm,
   readOnly = false,
 }) => {
   const [teamLeadFilter, setTeamLeadFilter] = useState<string>('ALL');
@@ -403,6 +407,15 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                             >
                               <CheckCircle2 className="w-3 h-3" /> Sent
                             </span>
+                            {onOpenBgcForm && !readOnly && (
+                              <button
+                                onClick={() => onOpenBgcForm(r.id)}
+                                title="Open the shared BGC Form for this candidate — Compliance reviews and verifies the same record"
+                                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[10px] font-bold shadow-sm transition-all cursor-pointer"
+                              >
+                                <ShieldCheck className="w-3 h-3" /> BGC Form
+                              </button>
+                            )}
                           </>
                         ) : readOnly ? (
                           <span
