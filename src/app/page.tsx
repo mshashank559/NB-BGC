@@ -1000,19 +1000,6 @@ export default function DashboardPage() {
   const [isNewPoModalOpen, setIsNewPoModalOpen] = useState(false);
   const [isCandidateDetailModalOpen, setIsCandidateDetailModalOpen] = useState(false);
 
-  // Marketing Manager fills the SAME BGC form as Compliance on the candidate's
-  // Collection Hub mirror record. Compliance then reviews/edits the identical
-  // shared record — no duplicate form is created. MM may only open it after the
-  // PO record has been sent (the mirror candidate exists from that moment).
-  const handleOpenBgcFormFromPo = (poRecordId: string) => {
-    const mirror = candidates.find(
-      (c) => c.poRecordId === poRecordId || c.id === `po-${poRecordId}`
-    );
-    if (!mirror) return;
-    setEditingDraft(mirror);
-    setIsNewPoModalOpen(true);
-  };
-
   const [isBgcDetailModalOpen, setIsBgcDetailModalOpen] = useState(false);
   const [isMarkBgcPaidModalOpen, setIsMarkBgcPaidModalOpen] = useState(false);
   const [isMarkPaidModalOpen, setIsMarkPaidModalOpen] = useState(false);
@@ -2186,7 +2173,6 @@ export default function DashboardPage() {
                     onUpdateRecord={handleUpdatePoRecord}
                     onDeleteRecord={handleDeletePoRecord}
                     onSendToAccounts={handleSendPoToAccounts}
-                    onOpenBgcForm={handleOpenBgcFormFromPo}
                   />
                 </motion.div>
               ) : currentTab === 'users' && currentUser.role === 'ADMIN' ? (
