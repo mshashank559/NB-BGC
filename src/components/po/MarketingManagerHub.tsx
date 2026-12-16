@@ -16,6 +16,7 @@ import {
   Send,
   Trash2,
   CheckCircle2,
+  ShieldCheck,
 } from 'lucide-react';
 import { PoPlacementRecord, User } from '../../types';
 import {
@@ -43,6 +44,8 @@ interface MarketingManagerHubProps {
   ) => void;
   onDeleteRecord: (recordId: string) => void;
   onSendToAccounts: (recordId: string) => void;
+  /** Opens the shared BGC Form (same one Compliance uses) for this record's Collection Hub candidate. */
+  onOpenBgcForm?: (recordId: string) => void;
   /** Read-only oversight mode (Admin): hides create/edit/delete/send actions. */
   readOnly?: boolean;
 }
@@ -57,6 +60,7 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
   onUpdateRecord,
   onDeleteRecord,
   onSendToAccounts,
+  onOpenBgcForm,
   readOnly = false,
 }) => {
   const [teamLeadFilter, setTeamLeadFilter] = useState<string>('ALL');
@@ -396,12 +400,23 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
                     <td className="px-3.5 py-3">
                       <div className="flex items-center gap-1.5">
                         {r.submittedToAccountsAt ? (
-                          <span
-                            title="Sent to Compliance (Collection Hub) — reaches Accounts after BGC is cleared"
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold border border-emerald-200 dark:border-emerald-800"
-                          >
-                            <CheckCircle2 className="w-3 h-3" /> Sent
-                          </span>
+                          <>
+                            <span
+                              title="Sent to Compliance (Collection Hub) — reaches Accounts after BGC is cleared"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold border border-emerald-200 dark:border-emerald-800"
+                            >
+                              <CheckCircle2 className="w-3 h-3" /> Sent
+                            </span>
+                            {onOpenBgcForm && !readOnly && (
+                              <button
+                                onClick={() => onOpenBgcForm(r.id)}
+                                title="Open the shared BGC Form for this candidate — Compliance reviews and verifies the same record"
+                                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[10px] font-bold shadow-sm transition-all cursor-pointer"
+                              >
+                                <ShieldCheck className="w-3 h-3" /> BGC Form
+                              </button>
+                            )}
+                          </>
                         ) : readOnly ? (
                           <span
                             title="Not yet sent to Compliance"

@@ -18,24 +18,23 @@ import {
 } from 'lucide-react';
 import { DeleteCandidateModal } from './DeleteCandidateModal';
 
-const MONTHS = [
-  { value: '01', label: 'January' },
-  { value: '02', label: 'February' },
-  { value: '03', label: 'March' },
-  { value: '04', label: 'April' },
-  { value: '05', label: 'May' },
-  { value: '06', label: 'June' },
-  { value: '07', label: 'July' },
-  { value: '08', label: 'August' },
-  { value: '09', label: 'September' },
-  { value: '10', label: 'October' },
-  { value: '11', label: 'November' },
-  { value: '12', label: 'December' },
-] as const;
-
 /** Joining date used for month/calendar filtering (YYYY-MM-DD or empty). */
 const getJoiningDate = (cand: CandidateRecord): string =>
   cand.joiningDateEndClient || cand.joiningDateCompany || '';
+
+/**
+ * System Addition Date (YYYY-MM part of createdAt): when the candidate was
+ * actually added to the system. Independent of the joining date — a candidate
+ * added in December with a January joining date belongs to December's
+ * addition-month filter. Editing a record never changes this value.
+ */
+const getAdditionMonth = (cand: CandidateRecord): string =>
+  (cand.createdAt || '').slice(0, 7);
+
+const ADDITION_MONTH_LABELS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
 interface PaymentLedgerProps {
   candidates: CandidateRecord[];
@@ -63,7 +62,8 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
   searchQuery,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'DRAFT' | 'SUBMITTED' | 'CLOSED' | 'OVERDUE'>('ALL');
-  // 'ALL' = no month filter (default). Otherwise '01'..'12' filters that month across years.
+  // 'ALL' = no month filter (default). Otherwise a 'YYYY-MM' value filters by
+  // the System Addition Date (createdAt), month AND year both.
   const [monthFilter, setMonthFilter] = useState<string>('ALL');
   const [dateFilter, setDateFilter] = useState<string>('');
   const [candidateToDelete, setCandidateToDelete] = useState<CandidateRecord | null>(null);
@@ -94,15 +94,14 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
       if (cand.status !== statusFilter) return false;
     }
 
-    // Month / calendar filter on Joining Date (all roles).
-    // Default ('ALL') shows every record regardless of joining month — newest
-    // records appear at the top of the ledger (sorted below).
+    // Addition-month filter on the System Addition Date (createdAt) — the
+    // month the candidate/record was actually added to the system, independent
+    // of the joining date. Both month AND year are considered (YYYY-MM).
+    // The calendar filter below keeps using the joining date (unchanged).
     if (dateFilter) {
       if (getJoiningDate(cand) !== dateFilter) return false;
     } else if (monthFilter !== 'ALL') {
-      const joining = getJoiningDate(cand);
-      if (!joining) return false;
-      if (joining.slice(5, 7) !== monthFilter) {
+      if (getAdditionMonth(cand) !== monthFilter) {
         return false;
       }
     }
@@ -127,6 +126,19 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
       new Date(c.updatedAt || c.submittedAt || c.createdAt || 0).getTime();
     return ts(b) - ts(a);
   });
+
+  // Addition-month dropdown options: every month that actually has records in
+  // the system (by creation date), newest first. Month + year are both shown
+  // and both are used when filtering.
+  const additionMonthOptions = Array.from(
+    new Set(
+      scopedCandidates
+        .map((cand) => getAdditionMonth(cand))
+        .filter(Boolean)
+    )
+  )
+    .sort()
+    .reverse();
 
   return (
     <div className="glass-card rounded-[26px] p-6 ambient-blue">
@@ -159,13 +171,18 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
             <select
               value={monthFilter}
               onChange={(e) => setMonthFilter(e.target.value)}
-              aria-label="Filter by joining month"
+              aria-label="Filter by system addition month"
+              title="Filters by the month the record was added to the system (not the joining date)"
               className="pl-8 pr-7 py-1.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer appearance-none"
             >
               <option value="ALL">All Months</option>
-              {MONTHS.map((m) => (
-                <option key={m.value} value={m.value}>{m.label}</option>
-              ))}
+              {additionMonthOptions.map((ym) => {
+                const [year, month] = ym.split('-');
+                const label = `${ADDITION_MONTH_LABELS[Number(month) - 1] || month} ${year}`;
+                return (
+                  <option key={ym} value={ym}>{label}</option>
+                );
+              })}
             </select>
           </div>
           <input
@@ -173,6 +190,7 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value)}
             aria-label="Filter by joining date"
+            title="Filters by the candidate's joining date (unchanged)"
             className="px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer"
           />
           {(dateFilter || monthFilter !== 'ALL') && (

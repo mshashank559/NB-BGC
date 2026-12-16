@@ -14,6 +14,12 @@ interface BgcFormModalProps {
   formSubtitle?: string;
   /** Admin PO Detail Form: show the Marketing intake fields (W2, tech, university, dates, docs). */
   showPlacementIntake?: boolean;
+  /**
+   * Marketing Manager mode: MM may fill the form but BGC verification stays
+   * Compliance-only — status dropdown is locked to its current value and the
+   * BGC verification/payment-proof attachment cannot be added or removed.
+   */
+  isMarketingManager?: boolean;
 }
 
 export const BgcFormModal: React.FC<BgcFormModalProps> = ({
@@ -25,6 +31,7 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
   formTitle,
   formSubtitle,
   showPlacementIntake = false,
+  isMarketingManager = false,
 }) => {
   const [formData, setFormData] = useState<Partial<CandidateRecord>>({
     candidateName: '',
@@ -1415,7 +1422,7 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
                 />
               </div>
 
-              {/* 20. BGC Status (Dropdown) */}
+              {/* 20. BGC Status (Dropdown) — locked for Marketing Manager (Compliance-only verification) */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   BGC Status
@@ -1423,13 +1430,20 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
                 <select
                   value={formData.bgcOfferStatus || 'INITIATED'}
                   onChange={(e) => handleChange('bgcOfferStatus', e.target.value as BgcStatus)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold"
+                  disabled={isMarketingManager}
+                  title={isMarketingManager ? 'Only Compliance can update the BGC status' : undefined}
+                  className={`w-full px-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold ${isMarketingManager ? 'opacity-70 cursor-not-allowed' : ''}`}
                 >
                   <option value="INITIATED">INITIATED</option>
                   <option value="IN_PROGRESS">IN_PROGRESS</option>
                   <option value="CLEARED">CLEARED</option>
                   <option value="FLAGGED">FLAGGED</option>
                 </select>
+                {isMarketingManager && (
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    Read-only — Compliance verifies and updates the BGC status.
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1446,6 +1460,12 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
               </span>
             </div>
 
+            {isMarketingManager && (
+              <p className="text-[10px] text-slate-400 -mt-1.5 mb-2.5">
+                Read-only — BGC verification proof is managed by Compliance.
+              </p>
+            )}
+
             {formData.bgcPaymentProofDataUrl ? (
               <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 shadow-2xs">
                 <div className="flex items-center gap-3 min-w-0">
@@ -1461,19 +1481,27 @@ export const BgcFormModal: React.FC<BgcFormModalProps> = ({
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleChange('bgcPaymentProofName', undefined);
-                    handleChange('bgcPaymentProofDataUrl', undefined);
-                    handleChange('bgcPaymentProofSize', undefined);
-                    handleChange('bgcPaymentProofType', undefined);
-                  }}
-                  className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
-                  title="Remove attachment"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {!isMarketingManager && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleChange('bgcPaymentProofName', undefined);
+                      handleChange('bgcPaymentProofDataUrl', undefined);
+                      handleChange('bgcPaymentProofSize', undefined);
+                      handleChange('bgcPaymentProofType', undefined);
+                    }}
+                    className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                    title="Remove attachment"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            ) : isMarketingManager ? (
+              <div className="p-4 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-900/40 text-center">
+                <span className="text-xs font-bold text-slate-400">
+                  BGC verification proof not uploaded yet — Compliance will attach it after verification.
+                </span>
               </div>
             ) : (
               <label className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-blue-500 dark:hover:border-cyan-400 rounded-xl p-4 flex flex-col items-center justify-center bg-white/70 dark:bg-slate-900/60 cursor-pointer transition-all group">

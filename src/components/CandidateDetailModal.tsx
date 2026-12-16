@@ -27,13 +27,17 @@ import {
   ExternalLink,
   ShieldCheck,
 } from 'lucide-react';
-import { CandidateRecord, Installment, UserRole, DeductionRecord } from '../types';
+import { CandidateRecord, Installment, UserRole, DeductionRecord, PoPlacementRecord } from '../types';
 
 interface CandidateDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   candidate: CandidateRecord | null;
   userRole: UserRole;
+  /** The candidate's PO intake record — carries the MM-uploaded documents. */
+  poRecord?: PoPlacementRecord | null;
+  /** Opens the existing document viewer (preview + download) for a PO document. */
+  onViewPoDocument?: (dataUrl: string, title: string) => void;
   onMarkPaid: (candidate: CandidateRecord, inst: Installment) => void;
   onEditInst: (candidate: CandidateRecord, inst: Installment) => void;
   onOpenCustomWindow: (candidate: CandidateRecord) => void;
@@ -53,6 +57,8 @@ export const CandidateDetailModal: React.FC<CandidateDetailModalProps> = ({
   onClose,
   candidate,
   userRole,
+  poRecord,
+  onViewPoDocument,
   onMarkPaid,
   onEditInst,
   onOpenCustomWindow,
@@ -235,15 +241,66 @@ export const CandidateDetailModal: React.FC<CandidateDetailModalProps> = ({
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">Placed Resume</span>
-                  <strong className="text-slate-800 break-all">{candidate.poIntakeResumeName || '—'}</strong>
+                  {poRecord?.placedResumeDataUrl ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onViewPoDocument?.(
+                          poRecord.placedResumeDataUrl,
+                          `${candidate.candidateName} — Placed Resume (${poRecord.placedResumeName})`
+                        )
+                      }
+                      title="View / download the resume uploaded by Marketing (existing document viewer)"
+                      className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold hover:bg-blue-100 cursor-pointer max-w-full"
+                    >
+                      <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                      <span className="truncate max-w-[140px]">{poRecord.placedResumeName || 'View Resume'}</span>
+                    </button>
+                  ) : (
+                    <strong className="text-slate-800 break-all">{candidate.poIntakeResumeName || 'Not uploaded'}</strong>
+                  )}
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">Offer Letter</span>
-                  <strong className="text-slate-800 break-all">{candidate.poIntakeOfferLetterName || '—'}</strong>
+                  {poRecord?.offerLetterDataUrl ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onViewPoDocument?.(
+                          poRecord.offerLetterDataUrl,
+                          `${candidate.candidateName} — Offer Letter (${poRecord.offerLetterName})`
+                        )
+                      }
+                      title="View / download the offer letter uploaded by Marketing (existing document viewer)"
+                      className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100 cursor-pointer max-w-full"
+                    >
+                      <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                      <span className="truncate max-w-[140px]">{poRecord.offerLetterName || 'View Offer Letter'}</span>
+                    </button>
+                  ) : (
+                    <strong className="text-slate-800 break-all">{candidate.poIntakeOfferLetterName || 'Not uploaded'}</strong>
+                  )}
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">Agreement</span>
-                  <strong className="text-slate-800 break-all">{candidate.poIntakeAgreementName || '—'}</strong>
+                  {poRecord?.agreementDataUrl ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onViewPoDocument?.(
+                          poRecord.agreementDataUrl || '',
+                          `${candidate.candidateName} — Agreement (${poRecord.agreementName})`
+                        )
+                      }
+                      title="View / download the agreement uploaded by Marketing (existing document viewer)"
+                      className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200 text-[10px] font-bold hover:bg-violet-100 cursor-pointer max-w-full"
+                    >
+                      <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                      <span className="truncate max-w-[140px]">{poRecord.agreementName || 'View Agreement'}</span>
+                    </button>
+                  ) : (
+                    <strong className="text-slate-800 break-all">{candidate.poIntakeAgreementName || 'Not uploaded'}</strong>
+                  )}
                 </div>
               </div>
             </div>
