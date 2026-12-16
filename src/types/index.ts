@@ -352,6 +352,26 @@ export interface PoPlacementRecord {
   agreementType?: string;
   agreementDataUrl?: string;
 
+  // 17. BGC fields filled by the Marketing Manager inside the PO form.
+  // Same shared BGC data — mirrored onto the Collection Hub candidate on send,
+  // so Compliance & Accounts see the filled BGC record without re-entry.
+  poType?: string; // '1 st' | '2 nd' | '3 rd' | 'BGC'
+  upfrontAmount?: number;
+  bgcOfferAmount?: number;
+  onOfferPaymentDate?: string; // YYYY-MM-DD
+  totalSlotAmount?: number;
+  totalSlotNumber?: number;
+  isOneShotPayment?: boolean;
+  bgcSlots?: Array<{ number: number; amount: number; dueDate: string }>;
+  bgcOfferSplits?: BgcOfferSplit[];
+  bgcDoneBy?: string; // 'Imran' | 'Deepak'
+  clientEmployerName?: string;
+  bgcCompanyName?: string;
+  bgcStartDate?: string; // YYYY-MM-DD
+  bgcEndDate?: string; // YYYY-MM-DD
+  emailReferenceGiven?: 'Yes' | 'No' | boolean;
+  phoneReferenceGiven?: 'Yes' | 'No' | boolean;
+
   // Version history of replaced documents (archived copies)
   documentVersions: PoDocumentVersion[];
 

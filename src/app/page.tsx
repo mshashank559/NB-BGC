@@ -771,6 +771,25 @@ export default function DashboardPage() {
       poIntakeOfferLetterName: record.offerLetterName,
       poIntakeAgreementName: record.agreementName || existing?.poIntakeAgreementName || '',
       poIntakeMarketingManager: record.marketingManagerName,
+      // BGC fields filled by the MM inside the PO form — the same shared BGC
+      // record Compliance & Accounts see (MM-empty values fall back to the
+      // existing mirror so Compliance corrections are never blanked out)
+      poType: record.poType || existing?.poType || '1 st',
+      upfrontAmount: record.upfrontAmount ?? existing?.upfrontAmount ?? 0,
+      bgcOfferAmount: record.bgcOfferAmount ?? existing?.bgcOfferAmount ?? 0,
+      onOfferPaymentDate: record.onOfferPaymentDate || existing?.onOfferPaymentDate || '',
+      totalSlotAmount: record.totalSlotAmount ?? existing?.totalSlotAmount,
+      totalSlotNumber: record.totalSlotNumber ?? existing?.totalSlotNumber,
+      isOneShotPayment: record.isOneShotPayment ?? existing?.isOneShotPayment ?? false,
+      bgcSlots: record.bgcSlots ?? existing?.bgcSlots,
+      bgcOfferSplits: record.bgcOfferSplits ?? existing?.bgcOfferSplits,
+      bgcDoneBy: record.bgcDoneBy || existing?.bgcDoneBy || '',
+      clientEmployerName: record.clientEmployerName || existing?.clientEmployerName || '',
+      bgcCompanyName: record.bgcCompanyName || existing?.bgcCompanyName || '',
+      bgcStartDate: record.bgcStartDate || existing?.bgcStartDate || '',
+      bgcEndDate: record.bgcEndDate || existing?.bgcEndDate || '',
+      emailReferenceGiven: record.emailReferenceGiven ?? existing?.emailReferenceGiven ?? 'Yes',
+      phoneReferenceGiven: record.phoneReferenceGiven ?? existing?.phoneReferenceGiven ?? 'Yes',
     };
 
     // Refresh only the marketing intake fields — never overwrite compliance/accounts work
@@ -787,13 +806,10 @@ export default function DashboardPage() {
       ...intakeFields,
       endClient: '',
       annualIncome: 0,
-      upfrontAmount: 0,
       bgcOfferStatus: 'INITIATED',
       bgcPaymentStatus: 'PENDING',
-      poType: '1 st',
-      bgcOfferAmount: 0,
       finalAgreedPaymentCondition: 'Awaiting Accounts — payment terms to be defined by Accounts team.',
-      numberOfInstallments: 0,
+      numberOfInstallments: record.totalSlotNumber ?? 0,
       remarks: `PO intake sent by Marketing Manager ${record.marketingManagerName}. Candidate & placement fields prefilled — Compliance & Accounts to complete BGC, client and payment details.`,
       status: 'SUBMITTED',
       createdBy: record.marketingManagerId,
@@ -999,19 +1015,6 @@ export default function DashboardPage() {
   // Modals Visibility
   const [isNewPoModalOpen, setIsNewPoModalOpen] = useState(false);
   const [isCandidateDetailModalOpen, setIsCandidateDetailModalOpen] = useState(false);
-
-  // Marketing Manager fills the SAME BGC form as Compliance on the candidate's
-  // Collection Hub mirror record. Compliance then reviews/edits the identical
-  // shared record — no duplicate form is created. MM may only open it after the
-  // PO record has been sent (the mirror candidate exists from that moment).
-  const handleOpenBgcFormFromPo = (poRecordId: string) => {
-    const mirror = candidates.find(
-      (c) => c.poRecordId === poRecordId || c.id === `po-${poRecordId}`
-    );
-    if (!mirror) return;
-    setEditingDraft(mirror);
-    setIsNewPoModalOpen(true);
-  };
 
   const [isBgcDetailModalOpen, setIsBgcDetailModalOpen] = useState(false);
   const [isMarkBgcPaidModalOpen, setIsMarkBgcPaidModalOpen] = useState(false);
@@ -2186,7 +2189,6 @@ export default function DashboardPage() {
                     onUpdateRecord={handleUpdatePoRecord}
                     onDeleteRecord={handleDeletePoRecord}
                     onSendToAccounts={handleSendPoToAccounts}
-                    onOpenBgcForm={handleOpenBgcFormFromPo}
                   />
                 </motion.div>
               ) : currentTab === 'users' && currentUser.role === 'ADMIN' ? (

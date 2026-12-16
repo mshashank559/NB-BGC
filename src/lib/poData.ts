@@ -57,6 +57,12 @@ export interface PoFormInput {
   hasPlacedResume: boolean;
   hasOfferLetter: boolean;
   hasAgreement: boolean;
+  // BGC fields filled inside the PO form (shared BGC record)
+  upfrontAmount?: number;
+  bgcOfferAmount?: number;
+  totalSlotAmount?: number;
+  isOneShotPayment?: boolean;
+  bgcSlots?: Array<{ number: number; amount: number; dueDate: string }>;
 }
 
 /**
@@ -126,6 +132,34 @@ export function validatePoForm(
     ) {
       errors.dateOfJoining =
         'Joining date cannot be before the enrollment date.';
+    }
+  } else {
+    errors.dateOfJoining = 'Joining date is required.';
+  }
+
+  // BGC financials (always required — the PO form carries the shared BGC record)
+  if (input.upfrontAmount === undefined || Number.isNaN(input.upfrontAmount) || input.upfrontAmount <= 0) {
+    errors.upfrontAmount = 'Upfront amount is required.';
+  }
+  if (input.bgcOfferAmount === undefined || Number.isNaN(input.bgcOfferAmount) || input.bgcOfferAmount <= 0) {
+    errors.bgcOfferAmount = 'BGC/Offer amount is required.';
+  }
+  if (input.totalSlotAmount === undefined || Number.isNaN(input.totalSlotAmount) || input.totalSlotAmount <= 0) {
+    errors.totalSlotAmount = 'Total slot amount is required.';
+  }
+  if (!input.isOneShotPayment) {
+    const slots = input.bgcSlots || [];
+    if (slots.length === 0) {
+      errors.bgcSlots = 'Add at least one installment slot.';
+    } else if (slots.some((s) => (Number(s.amount) || 0) <= 0)) {
+      errors.bgcSlots = 'Every slot amount must be greater than 0.';
+    } else if (slots.some((s) => !s.dueDate || !isValidDateStr(s.dueDate))) {
+      errors.bgcSlots = 'Every slot needs a valid due date.';
+    } else {
+      const allocated = slots.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+      if (allocated !== input.totalSlotAmount) {
+        errors.bgcSlots = `Slot amounts ($${allocated.toLocaleString()}) must match the total slot amount ($${(input.totalSlotAmount || 0).toLocaleString()}).`;
+      }
     }
   }
 
