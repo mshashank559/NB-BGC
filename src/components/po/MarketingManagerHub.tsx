@@ -575,10 +575,24 @@ export const PoRecordDetailModal: React.FC<{
     ['Marketing Manager', record.marketingManagerName],
   ];
 
-  const openDoc = (name: string, dataUrl: string) => {
+  // Documents are either legacy base64 dataUrls or Storage object paths
+  // (streamed through the role-checked /api/po-docs route).
+  const docUrl = (path?: string | null, dataUrl?: string | null): string => {
+    if (path) {
+      return `/api/po-docs?path=${encodeURIComponent(path)}&scopeUserId=${encodeURIComponent(currentUser.id)}`;
+    }
+    return dataUrl || '';
+  };
+
+  const openDoc = (name: string, source: string) => {
+    if (!source) return;
+    if (!source.startsWith('data:')) {
+      window.open(source, '_blank');
+      return;
+    }
     try {
-      const byteString = atob(dataUrl.split(',')[1] || '');
-      const mime = dataUrl.slice(5, dataUrl.indexOf(';')) || 'application/octet-stream';
+      const byteString = atob(source.split(',')[1] || '');
+      const mime = source.slice(5, source.indexOf(';')) || 'application/octet-stream';
       const ab = new ArrayBuffer(byteString.length);
       const ia = new Uint8Array(ab);
       for (let i = 0; i < byteString.length; i++) ia[i] = byteString.charCodeAt(i);
@@ -633,20 +647,20 @@ export const PoRecordDetailModal: React.FC<{
             </div>
             <div className="flex flex-wrap gap-2">
               <button
-                onClick={() => openDoc(record.placedResumeName, record.placedResumeDataUrl)}
+                onClick={() => openDoc(record.placedResumeName, docUrl(record.placedResumePath, record.placedResumeDataUrl))}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" /> View Resume
               </button>
               <button
-                onClick={() => openDoc(record.offerLetterName, record.offerLetterDataUrl)}
+                onClick={() => openDoc(record.offerLetterName, docUrl(record.offerLetterPath, record.offerLetterDataUrl))}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" /> View Offer Letter
               </button>
-              {record.agreementDataUrl && (
+              {(record.agreementPath || record.agreementDataUrl) && (
                 <button
-                  onClick={() => openDoc(record.agreementName || '', record.agreementDataUrl || '')}
+                  onClick={() => openDoc(record.agreementName || '', docUrl(record.agreementPath, record.agreementDataUrl))}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5" /> View Agreement
