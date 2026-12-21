@@ -74,41 +74,50 @@ async function getUploadAccess(poId: string, scopeUserId?: string): Promise<bool
 }
 
 /**
- * POST /api/po-docs — upload a PO document to Supabase Storage.
- * Multipart form: file, poId, docType (placed_resume|offer_letter|agreement), scopeUserId.
- * Returns { success, path } — the record stores only this path, never base64.
+ * POST /api/po-docs — create a signed upload URL for a PO document.
+ * JSON body: { poId, docType, scopeUserId, fileName, fileSize, fileType }.
+ * Returns { success, path, uploadUrl }. The file itself is NOT sent through
+ * this function — the browser PUTs it straight to Supabase Storage using the
+ * signed URL, so large files never hit the hosting payload limit (HTTP 413).
  */
 export async function POST(request: Request) {
   try {
-    const form = await request.formData();
-    const file = form.get('file');
-    const poId = String(form.get('poId') || '');
-    const docType = String(form.get('docType') || '');
-    const scopeUserId = String(form.get('scopeUserId') || '') || undefined;
+    const body = await request.json().catch(() => null);
+    const poId = String(body?.poId || '');
+    const docType = String(body?.docType || '');
+    const scopeUserId = String(body?.scopeUserId || '') || undefined;
+    const fileName = String(body?.fileName || '');
+    const fileSize = Number(body?.fileSize || 0);
 
-    if (!(file instanceof File) || !poId || !docType) {
+    if (!poId || !docType || !fileName) {
       return NextResponse.json({ success: false, reason: 'INVALID_UPLOAD' }, { status: 400 });
     }
     if (!(await getUploadAccess(poId, scopeUserId))) {
       return NextResponse.json({ success: false, reason: 'FORBIDDEN' }, { status: 403 });
     }
-    const fileError = validatePoDocument(file.name, file.size, docType as 'placed_resume' | 'offer_letter' | 'agreement');
+    const fileError = validatePoDocument(fileName, fileSize, docType as 'placed_resume' | 'offer_letter' | 'agreement');
     if (fileError) {
       return NextResponse.json({ success: false, reason: fileError }, { status: 400 });
     }
 
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
     const path = `${poId}/${docType}-${Date.now()}-${safeName}`;
-    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
+    const signRes = await fetch(`${SUPABASE_URL}/storage/v1/object/upload/sign/${BUCKET}/${path}`, {
       method: 'POST',
-      headers: { ...STORAGE_HEADERS, 'Content-Type': file.type || 'application/octet-stream' },
-      body: await file.arrayBuffer(),
+      headers: { ...STORAGE_HEADERS, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ upsert: true }),
     });
-    if (!res.ok) {
-      console.warn('Storage upload failed:', res.status, await res.text().catch(() => ''));
-      return NextResponse.json({ success: false, reason: 'STORAGE_UPLOAD_FAILED' }, { status: 502 });
+    const signData = await signRes.json().catch(() => null);
+    // Storage returns the signed path as `url` ("/object/upload/sign/...")
+    // or `signedURL`, depending on server version — normalize to a full URL.
+    let uploadUrl: string = signData?.url || signData?.signedURL || '';
+    if (uploadUrl.startsWith('/object/')) uploadUrl = `${SUPABASE_URL}/storage/v1${uploadUrl}`;
+    else if (uploadUrl.startsWith('/')) uploadUrl = `${SUPABASE_URL}${uploadUrl}`;
+    if (!signRes.ok || !uploadUrl) {
+      console.warn('Signed upload URL failed:', signRes.status, JSON.stringify(signData));
+      return NextResponse.json({ success: false, reason: 'SIGN_URL_FAILED' }, { status: 502 });
     }
-    return NextResponse.json({ success: true, path });
+    return NextResponse.json({ success: true, path, uploadUrl });
   } catch (error: any) {
     console.error('Error in POST /api/po-docs:', error);
     return NextResponse.json({ success: false, reason: 'UPLOAD_ERROR' }, { status: 500 });

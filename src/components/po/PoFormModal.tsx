@@ -189,20 +189,37 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
 
   // New uploads go straight to Supabase Storage (never base64 in the JSON
   // snapshot — that exceeded the hosting payload limit and broke PO saves).
+  // Two steps so large files never transit the app server:
+  // 1) POST small JSON -> server validates access/size, returns a signed URL.
+  // 2) PUT the file directly to Supabase Storage via that signed URL.
   const uploadDocument = async (
     file: File,
     poId: string,
     docType: 'placed_resume' | 'offer_letter' | 'agreement'
   ): Promise<string> => {
-    const form = new FormData();
-    form.append('file', file);
-    form.append('poId', poId);
-    form.append('docType', docType);
-    form.append('scopeUserId', currentUser.id);
-    const res = await fetch('/api/po-docs', { method: 'POST', body: form });
+    const res = await fetch('/api/po-docs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        poId,
+        docType,
+        scopeUserId: currentUser.id,
+        fileName: file.name,
+        fileSize: file.size,
+        fileType: file.type,
+      }),
+    });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data?.success) {
       throw new Error(data?.reason || 'Document upload failed. Please retry.');
+    }
+    const putRes = await fetch(data.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      body: file,
+    });
+    if (!putRes.ok) {
+      throw new Error('Document upload failed. Please retry.');
     }
     return String(data.path);
   };
