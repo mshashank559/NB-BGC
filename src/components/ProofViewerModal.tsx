@@ -53,9 +53,9 @@ export const ProofViewerModal: React.FC<ProofViewerModalProps> = ({
 
         {/* Viewer Canvas */}
         <div className="p-6 flex items-center justify-center overflow-auto bg-slate-100/50 dark:bg-slate-950/50 flex-1">
-          {dataUrl.startsWith('/api/') ? (
-            /* Storage-streamed document (role-checked /api route) — iframe
-               previews both images and PDFs in the browser. */
+          {dataUrl.startsWith('/api/') || dataUrl.startsWith('data:application/pdf') ? (
+            /* Storage-streamed document (role-checked /api route) or an
+               inline base64 PDF — iframe previews it in the browser. */
             <iframe
               src={dataUrl}
               title={title}
