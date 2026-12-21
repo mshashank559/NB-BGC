@@ -529,7 +529,7 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
 
       {/* Detail / audit modal */}
       {detailRecord && (
-        <PoRecordDetailModal record={detailRecord} onClose={() => setDetailRecord(null)} />
+        <PoRecordDetailModal record={detailRecord} onClose={() => setDetailRecord(null)} currentUserId={currentUser.id} />
       )}
 
       {/* Styled delete confirmation (removes from cloud DB + Collection Hub) */}
@@ -555,7 +555,8 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
 export const PoRecordDetailModal: React.FC<{
   record: PoPlacementRecord;
   onClose: () => void;
-}> = ({ record, onClose }) => {
+  currentUserId: string;
+}> = ({ record, onClose, currentUserId }) => {
   const [tab, setTab] = useState<'details' | 'audit'>('details');
 
   const rows: Array<[string, string]> = [
@@ -579,7 +580,7 @@ export const PoRecordDetailModal: React.FC<{
   // (streamed through the role-checked /api/po-docs route).
   const docUrl = (path?: string | null, dataUrl?: string | null): string => {
     if (path) {
-      return `/api/po-docs?path=${encodeURIComponent(path)}&scopeUserId=${encodeURIComponent(currentUser.id)}`;
+      return `/api/po-docs?path=${encodeURIComponent(path)}&scopeUserId=${encodeURIComponent(currentUserId)}`;
     }
     return dataUrl || '';
   };
