@@ -85,6 +85,7 @@ export interface CandidateRecord {
 
   // People
   salesPerson: string;
+  recruiter?: string; // PO intake recruiter — kept separate from salesPerson
   manager?: string; // hidden from Accounts
   teamLead: string;
   seniorRecruiter?: string; // hidden from Accounts
@@ -287,7 +288,8 @@ export interface PoDocumentVersion {
   uploadedAt: string; // ISO 8601 UTC
   uploadedByName: string;
   uploadedByRole: UserRole;
-  dataUrl: string; // Base64 data URL snapshot of the archived file
+  dataUrl: string; // Base64 data URL snapshot of the archived file (legacy records)
+  path?: string; // Supabase Storage object path for newer archived files
 }
 
 /** Immutable audit log entry for a PO record change. */
@@ -327,6 +329,7 @@ export interface PoPlacementRecord {
   seniorRecruiterName: string;
   recruiterName: string;
   teamLeadName: string;
+  salesPerson?: string; // Separate from Recruiter — mirrored as CandidateRecord.salesPerson
   // 5. Employment type
   w2Name: W2EmploymentType;
   // 6-8. Placement context
@@ -341,16 +344,21 @@ export interface PoPlacementRecord {
   contactNumber: string;
   personalEmail: string;
   // 14-15. Documents (active file = latest version)
+  // New uploads are stored in Supabase Storage; `*Path` holds the object path
+  // and `*DataUrl` stays for backward compatibility with older base64 records.
   placedResumeName: string;
   placedResumeType: string;
   placedResumeDataUrl: string;
+  placedResumePath?: string;
   offerLetterName: string;
   offerLetterType: string;
   offerLetterDataUrl: string;
+  offerLetterPath?: string;
   // 16. Agreement document (optional for records created before this field existed)
   agreementName?: string;
   agreementType?: string;
   agreementDataUrl?: string;
+  agreementPath?: string;
 
   // Version history of replaced documents (archived copies)
   documentVersions: PoDocumentVersion[];

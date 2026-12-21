@@ -47,6 +47,11 @@ interface MarketingManagerHubProps {
   readOnly?: boolean;
 }
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 const kpiCardCls =
   'bg-white/80 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-[0_10px_35px_rgba(17,27,69,0.06)]';
 
@@ -72,12 +77,31 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
   const [showFilters, setShowFilters] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PoPlacementRecord | null>(null);
   const [sendTarget, setSendTarget] = useState<PoPlacementRecord | null>(null);
+  // Admin oversight (readOnly): filter records by System Addition Date (createdAt).
+  const [monthFilter, setMonthFilter] = useState<string>('ALL'); // 'ALL' | '01'..'12'
+  const [yearFilter, setYearFilter] = useState<string>('ALL'); // 'ALL' | 'YYYY'
 
   const teamLeads = useMemo(() => distinctTeamLeads(poRecords), [poRecords]);
 
+  const yearOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(poRecords.map((r) => (r.createdAt || '').slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))
+      )
+        .sort()
+        .reverse(),
+    [poRecords]
+  );
+
   const scoped = useMemo(
-    () => filterPoRecords(poRecords, { teamLead: teamLeadFilter }),
-    [poRecords, teamLeadFilter]
+    () =>
+      filterPoRecords(poRecords, { teamLead: teamLeadFilter }).filter((r) => {
+        const created = r.createdAt || '';
+        if (monthFilter !== 'ALL' && created.slice(5, 7) !== monthFilter) return false;
+        if (yearFilter !== 'ALL' && created.slice(0, 4) !== yearFilter) return false;
+        return true;
+      }),
+    [poRecords, teamLeadFilter, monthFilter, yearFilter]
   );
 
   const kpis = useMemo(() => computePoKpis(scoped), [scoped]);
@@ -194,6 +218,43 @@ export const MarketingManagerHub: React.FC<MarketingManagerHubProps> = ({
             <Filter className="w-3.5 h-3.5" />
             Filters {isFilterActive ? '(On)' : ''}
           </button>
+          {readOnly && (
+            <div className="flex items-center gap-2">
+              <select
+                value={monthFilter}
+                onChange={(e) => setMonthFilter(e.target.value)}
+                title="Filter by System Addition Month (record createdAt)"
+                className="px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-white shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="ALL">All Months</option>
+                {MONTH_NAMES.map((name, i) => (
+                  <option key={name} value={String(i + 1).padStart(2, '0')}>{name}</option>
+                ))}
+              </select>
+              <select
+                value={yearFilter}
+                onChange={(e) => setYearFilter(e.target.value)}
+                title="Filter by System Addition Year (record createdAt)"
+                className="px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-white shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="ALL">All Years</option>
+                {yearOptions.map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+              {(monthFilter !== 'ALL' || yearFilter !== 'ALL') && (
+                <button
+                  onClick={() => {
+                    setMonthFilter('ALL');
+                    setYearFilter('ALL');
+                  }}
+                  className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          )}
           {!readOnly && (
             <button
               onClick={openCreate}

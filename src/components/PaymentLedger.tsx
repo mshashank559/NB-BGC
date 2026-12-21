@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import {
   CandidateRecord,
+  PoPlacementRecord,
   UserRole,
 } from '../types';
 import {
@@ -47,6 +48,8 @@ interface PaymentLedgerProps {
   onCollectPayment?: (cand: CandidateRecord) => void;
   onViewProof?: (url: string, name: string) => void;
   searchQuery: string;
+  /** PO intake records — power the Recruiter column + document View links. */
+  poRecords?: PoPlacementRecord[];
 }
 
 export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
@@ -60,6 +63,7 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
   onCollectPayment,
   onViewProof,
   searchQuery,
+  poRecords,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'DRAFT' | 'SUBMITTED' | 'CLOSED' | 'OVERDUE'>('ALL');
   // 'ALL' = no month filter (default). Otherwise a 'YYYY-MM' value filters by
@@ -85,6 +89,24 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
     }
     return true; // Admin sees all candidates across all stages
   });
+
+  // PO documents (Resume / Agreement / Offer Letter) for a candidate's mirror
+  // record. New uploads live in Supabase Storage -> streamed via /api/po-docs
+  // (role-checked); legacy records keep their base64 dataUrl.
+  const poDocEntries = (cand: CandidateRecord): { label: string; url: string }[] => {
+    const rec = poRecords?.find((r) => r.id === cand.poRecordId);
+    if (!rec) return [];
+    const scope = `scopeUserId=${encodeURIComponent(currentUserId)}`;
+    const entries: { label: string; url: string }[] = [];
+    const push = (label: string, path?: string | null, dataUrl?: string | null) => {
+      if (path) entries.push({ label, url: `/api/po-docs?path=${encodeURIComponent(path)}&${scope}` });
+      else if (dataUrl) entries.push({ label, url: dataUrl });
+    };
+    push('Resume', rec.placedResumePath, rec.placedResumeDataUrl);
+    push('Agreement', rec.agreementPath, rec.agreementDataUrl);
+    push('Offer Letter', rec.offerLetterPath, rec.offerLetterDataUrl);
+    return entries;
+  };
 
   const filteredCandidates = scopedCandidates.filter((cand) => {
     if (statusFilter === 'OVERDUE') {
@@ -240,6 +262,7 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                 <th className="py-3 px-3.5">Team Leader</th>
                 <th className="py-3 px-3.5">PO Type</th>
                 <th className="py-3 px-3.5">Sales Person</th>
+                <th className="py-3 px-3.5">Recruiter</th>
                 <th className="py-3 px-3.5">Email</th>
                 <th className="py-3 px-3.5">Mobile</th>
                 <th className="py-3 px-3.5">Joining Date</th>
@@ -256,6 +279,7 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                 <th className="py-3 px-3.5">Phone refrence</th>
                 <th className="py-3 px-3.5">BGC End date</th>
                 <th className="py-3 px-3.5">BGC status</th>
+                <th className="py-3 px-3.5">Documents</th>
                 <th className="py-3 px-4 text-right sticky right-0 z-20 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md shadow-[-4px_0_10px_rgba(0,0,0,0.06)]">
                   Action
                 </th>
@@ -269,6 +293,7 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                 <th className="py-3 px-3.5">Team Leader</th>
                 <th className="py-3 px-3.5">PO Type</th>
                 <th className="py-3 px-3.5">Sales Person</th>
+                <th className="py-3 px-3.5">Recruiter</th>
                 <th className="py-3 px-3.5">Client / Employer</th>
                 <th className="py-3 px-3.5">Joining Date</th>
                 <th className="py-3 px-3.5">BGC / Offer Amt</th>
@@ -276,6 +301,7 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                 <th className="py-3 px-3.5">Payment Structure</th>
                 <th className="py-3 px-3.5">Installments (Slots)</th>
                 <th className="py-3 px-3.5">Status</th>
+                <th className="py-3 px-3.5">Documents</th>
                 <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
@@ -287,6 +313,7 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                 <th className="py-3 px-3.5">Team Leader</th>
                 <th className="py-3 px-3.5">PO Type</th>
                 <th className="py-3 px-3.5">Sales Person</th>
+                <th className="py-3 px-3.5">Recruiter</th>
                 <th className="py-3 px-3.5">Client / Employer</th>
                 <th className="py-3 px-3.5">Joining Date</th>
                 <th className="py-3 px-3.5">Upfront Amt</th>
@@ -295,6 +322,7 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                 <th className="py-3 px-3.5">Payment Structure</th>
                 <th className="py-3 px-3.5">Installments (Slots)</th>
                 <th className="py-3 px-3.5">Status</th>
+                <th className="py-3 px-3.5">Documents</th>
                 <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
@@ -303,13 +331,14 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {sortedCandidates.length === 0 ? (
               <tr>
-                <td colSpan={userRole === 'COMPLIANCE_MANAGER' ? 21 : 11} className="py-12 text-center text-slate-400 font-medium">
+                <td colSpan={userRole === 'COMPLIANCE_MANAGER' ? 23 : 14} className="py-12 text-center text-slate-400 font-medium">
                   No candidate records found in your current scope.
                 </td>
               </tr>
             ) : (
               sortedCandidates.map((cand) => {
                 const installments = cand.paymentPlan?.installments || [];
+                const docEntries = poDocEntries(cand);
 
                 if (userRole === 'COMPLIANCE_MANAGER') {
                   /* COMPLIANCE VIEW ROW: EXACT 20 BGC FORM FIELDS */
@@ -347,6 +376,11 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                       {/* 4. Sales Person */}
                       <td className="py-3.5 px-3.5 font-medium text-slate-800 dark:text-slate-200">
                         {cand.salesPerson || '—'}
+                      </td>
+
+                      {/* Recruiter (separate from Sales Person) */}
+                      <td className="py-3.5 px-3.5 font-medium text-slate-800 dark:text-slate-200">
+                        {cand.recruiter || '—'}
                       </td>
 
                       {/* 5. Email */}
@@ -493,6 +527,27 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                         </div>
                       </td>
 
+                      {/* Documents (MM-uploaded PO documents) */}
+                      <td className="py-3.5 px-3.5">
+                        {docEntries.length === 0 ? (
+                          <span className="text-slate-400 dark:text-slate-500 font-medium">No documents uploaded</span>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            {docEntries.map((d) => (
+                              <button
+                                key={d.label}
+                                type="button"
+                                onClick={() => onViewProof && onViewProof(d.url, `${cand.candidateName} — ${d.label}`)}
+                                className="inline-flex items-center gap-1 text-[10px] text-blue-600 hover:text-blue-800 dark:text-cyan-400 dark:hover:text-cyan-300 font-bold underline cursor-pointer"
+                              >
+                                <Paperclip className="w-2.5 h-2.5" />
+                                {d.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+
                       {/* 21. Action (Sticky Right) */}
                       <td className="py-3.5 px-4 text-right sticky right-0 z-10 bg-white/95 dark:bg-slate-900/95 shadow-[-4px_0_10px_rgba(0,0,0,0.06)]">
                         <div className="flex items-center justify-end gap-1.5">
@@ -581,6 +636,11 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                       {/* 4. Sales Person */}
                       <td className="py-3.5 px-3.5 font-medium text-slate-800 dark:text-slate-200">
                         {cand.salesPerson || '—'}
+                      </td>
+
+                      {/* Recruiter (separate from Sales Person) */}
+                      <td className="py-3.5 px-3.5 font-medium text-slate-800 dark:text-slate-200">
+                        {cand.recruiter || '—'}
                       </td>
 
                       {/* 5. Client / Employer */}
@@ -675,6 +735,27 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                         </span>
                       </td>
 
+                      {/* Documents (MM-uploaded PO documents) */}
+                      <td className="py-3.5 px-3.5">
+                        {docEntries.length === 0 ? (
+                          <span className="text-slate-400 dark:text-slate-500 font-medium">No documents uploaded</span>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            {docEntries.map((d) => (
+                              <button
+                                key={d.label}
+                                type="button"
+                                onClick={() => onViewProof && onViewProof(d.url, `${cand.candidateName} — ${d.label}`)}
+                                className="inline-flex items-center gap-1 text-[10px] text-blue-600 hover:text-blue-800 dark:text-cyan-400 dark:hover:text-cyan-300 font-bold underline cursor-pointer"
+                              >
+                                <Paperclip className="w-2.5 h-2.5" />
+                                {d.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+
                       {/* 12. Action */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
@@ -723,6 +804,11 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                     {/* Sales Person */}
                     <td className="py-3.5 px-3.5 font-medium text-slate-800 dark:text-slate-200">
                       {cand.salesPerson || '—'}
+                    </td>
+
+                    {/* Recruiter (separate from Sales Person) */}
+                    <td className="py-3.5 px-3.5 font-medium text-slate-800 dark:text-slate-200">
+                      {cand.recruiter || '—'}
                     </td>
 
                     {/* Client / Employer */}
@@ -828,6 +914,27 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                       >
                         {cand.status}
                       </span>
+                    </td>
+
+                    {/* Documents (MM-uploaded PO documents) */}
+                    <td className="py-3.5 px-3.5">
+                      {docEntries.length === 0 ? (
+                        <span className="text-slate-400 dark:text-slate-500 font-medium">No documents uploaded</span>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          {docEntries.map((d) => (
+                            <button
+                              key={d.label}
+                              type="button"
+                              onClick={() => onViewProof && onViewProof(d.url, `${cand.candidateName} — ${d.label}`)}
+                              className="inline-flex items-center gap-1 text-[10px] text-blue-600 hover:text-blue-800 dark:text-cyan-400 dark:hover:text-cyan-300 font-bold underline cursor-pointer"
+                            >
+                              <Paperclip className="w-2.5 h-2.5" />
+                              {d.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     {/* Action */}

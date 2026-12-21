@@ -697,6 +697,11 @@ export default function DashboardPage() {
   // Stage 1: MM creates a PO record (flows to Compliance + Accounts instantly via polling sync)
   const handleCreatePoRecord = async (draft: PoPlacementRecord) => {
     await persistPoRecords([draft, ...poRecords]);
+    // The Collection Hub mirror is created at save time so Compliance sees the
+    // record + uploaded documents live, without waiting for the Send step.
+    await updateAndPersistCandidates((prev) =>
+      prev.some((c) => c.poRecordId === draft.id) ? prev : [buildPoMirrorCandidate(draft), ...prev]
+    );
     const newAudit: AuditEntry = {
       id: `aud-${Date.now()}`,
       candidateId: draft.id,
@@ -725,8 +730,10 @@ export default function DashboardPage() {
       changedFieldsByMarketing: changedFieldKeys,
     };
     await persistPoRecords(poRecords.map((r) => (r.id === draft.id ? updated : r)));
-    // Keep the Collection Hub mirror in sync if this record was already handed off
-    if (updated.submittedToAccountsAt) {
+    // Keep the Collection Hub mirror in sync whenever it exists (it is created
+    // at save time now, so MM edits — including document replacements — reach
+    // Compliance/Accounts live without waiting for Send).
+    if (candidates.some((c) => c.poRecordId === draft.id)) {
       await updateAndPersistCandidates((prev) =>
         prev.map((c) => (c.poRecordId === draft.id ? buildPoMirrorCandidate(updated, c) : c))
       );
@@ -774,7 +781,9 @@ export default function DashboardPage() {
       personalPhone: record.contactNumber,
       teamLead: record.teamLeadName,
       seniorRecruiter: record.seniorRecruiterName,
-      salesPerson: record.recruiterName,
+      // Recruiter and Sales Person stay separate end-to-end (no mix-up)
+      recruiter: record.recruiterName,
+      salesPerson: record.salesPerson || existing?.salesPerson || '',
       manager: record.marketingManagerName,
       jobRole: record.rolePlaced,
       poMonth,
@@ -1229,6 +1238,7 @@ export default function DashboardPage() {
       marketingEndDate: data.marketingEndDate,
       interviewSupportTaken: data.interviewSupportTaken,
       salesPerson: data.salesPerson!,
+      recruiter: data.recruiter,
       manager: data.manager,
       teamLead: data.teamLead || 'Rudra',
       seniorRecruiter: data.seniorRecruiter,
@@ -2374,6 +2384,7 @@ export default function DashboardPage() {
                     userRole={currentUser.role}
                     currentUserId={currentUser.id}
                     searchQuery={searchQuery}
+                    poRecords={poRecords}
                     onOpenCandidateDetail={(cand) => {
                       setSelectedCandidate(cand);
                       setIsCandidateDetailModalOpen(true);
@@ -2445,6 +2456,7 @@ export default function DashboardPage() {
               onClose={() => setIsCandidateDetailModalOpen(false)}
               candidate={activeCandidate}
               userRole={currentUser.role}
+              currentUserId={currentUser.id}
               poRecord={
                 activeCandidate?.poRecordId
                   ? poRecords.find((r) => r.id === activeCandidate.poRecordId) || null

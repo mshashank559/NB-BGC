@@ -53,7 +53,15 @@ export const ProofViewerModal: React.FC<ProofViewerModalProps> = ({
 
         {/* Viewer Canvas */}
         <div className="p-6 flex items-center justify-center overflow-auto bg-slate-100/50 dark:bg-slate-950/50 flex-1">
-          {isImage ? (
+          {dataUrl.startsWith('/api/') ? (
+            /* Storage-streamed document (role-checked /api route) — iframe
+               previews both images and PDFs in the browser. */
+            <iframe
+              src={dataUrl}
+              title={title}
+              className="w-full h-[65vh] rounded-xl border border-slate-200 dark:border-slate-800 bg-white"
+            />
+          ) : isImage ? (
             <img
               src={dataUrl}
               alt={title}

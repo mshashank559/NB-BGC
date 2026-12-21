@@ -36,6 +36,8 @@ interface CandidateDetailModalProps {
   userRole: UserRole;
   /** The candidate's PO intake record — carries the MM-uploaded documents. */
   poRecord?: PoPlacementRecord | null;
+  /** Logged-in user id — needed to role-check Storage-streamed document URLs. */
+  currentUserId?: string;
   /** Opens the existing document viewer (preview + download) for a PO document. */
   onViewPoDocument?: (dataUrl: string, title: string) => void;
   onMarkPaid: (candidate: CandidateRecord, inst: Installment) => void;
@@ -58,6 +60,7 @@ export const CandidateDetailModal: React.FC<CandidateDetailModalProps> = ({
   candidate,
   userRole,
   poRecord,
+  currentUserId,
   onViewPoDocument,
   onMarkPaid,
   onEditInst,
@@ -82,6 +85,16 @@ export const CandidateDetailModal: React.FC<CandidateDetailModalProps> = ({
   const balance = Math.max(0, totalPayable - totalPaid);
   const isOneShot = candidate.paymentPlan?.isOneShot || false;
   const hasPaidInstallment = installments.some((i) => i.status === 'PAID');
+
+  // New PO documents live in Supabase Storage -> stream via /api/po-docs
+  // (role-checked with the logged-in user's scopeUserId); legacy records
+  // keep their base64 dataUrl.
+  const poDocUrl = (path?: string | null, dataUrl?: string | null): string => {
+    if (path && currentUserId) {
+      return `/api/po-docs?path=${encodeURIComponent(path)}&scopeUserId=${encodeURIComponent(currentUserId)}`;
+    }
+    return dataUrl || '';
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-hidden">
@@ -241,12 +254,12 @@ export const CandidateDetailModal: React.FC<CandidateDetailModalProps> = ({
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">Placed Resume</span>
-                  {poRecord?.placedResumeDataUrl ? (
+                  {poRecord && (poRecord.placedResumePath || poRecord.placedResumeDataUrl) ? (
                     <button
                       type="button"
                       onClick={() =>
                         onViewPoDocument?.(
-                          poRecord.placedResumeDataUrl,
+                          poDocUrl(poRecord.placedResumePath, poRecord.placedResumeDataUrl),
                           `${candidate.candidateName} — Placed Resume (${poRecord.placedResumeName})`
                         )
                       }
@@ -262,12 +275,12 @@ export const CandidateDetailModal: React.FC<CandidateDetailModalProps> = ({
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">Offer Letter</span>
-                  {poRecord?.offerLetterDataUrl ? (
+                  {poRecord && (poRecord.offerLetterPath || poRecord.offerLetterDataUrl) ? (
                     <button
                       type="button"
                       onClick={() =>
                         onViewPoDocument?.(
-                          poRecord.offerLetterDataUrl,
+                          poDocUrl(poRecord.offerLetterPath, poRecord.offerLetterDataUrl),
                           `${candidate.candidateName} — Offer Letter (${poRecord.offerLetterName})`
                         )
                       }
@@ -283,12 +296,12 @@ export const CandidateDetailModal: React.FC<CandidateDetailModalProps> = ({
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">Agreement</span>
-                  {poRecord?.agreementDataUrl ? (
+                  {poRecord && (poRecord.agreementPath || poRecord.agreementDataUrl) ? (
                     <button
                       type="button"
                       onClick={() =>
                         onViewPoDocument?.(
-                          poRecord.agreementDataUrl || '',
+                          poDocUrl(poRecord.agreementPath, poRecord.agreementDataUrl),
                           `${candidate.candidateName} — Agreement (${poRecord.agreementName})`
                         )
                       }

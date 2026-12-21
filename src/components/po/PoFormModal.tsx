@@ -87,6 +87,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
   const [seniorRecruiterName, setSeniorRecruiterName] = useState('');
   const [recruiterName, setRecruiterName] = useState('');
   const [teamLeadName, setTeamLeadName] = useState('');
+  const [salesPerson, setSalesPerson] = useState('');
   const [w2Name, setW2Name] = useState<W2EmploymentType>('W2-Internal');
   const [technology, setTechnology] = useState('');
   const [rolePlaced, setRolePlaced] = useState('');
@@ -125,6 +126,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
       setSeniorRecruiterName(record.seniorRecruiterName);
       setRecruiterName(record.recruiterName);
       setTeamLeadName(record.teamLeadName);
+      setSalesPerson(record.salesPerson || '');
       setW2Name(record.w2Name);
       setTechnology(record.technology);
       setRolePlaced(record.rolePlaced);
@@ -139,6 +141,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
       setSeniorRecruiterName('');
       setRecruiterName('');
       setTeamLeadName('');
+      setSalesPerson('');
       setW2Name('W2-Internal');
       setTechnology('');
       setRolePlaced('');
@@ -184,13 +187,25 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
     }
   };
 
-  const readFileAsDataUrl = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('Could not read the file. Please retry.'));
-      reader.readAsDataURL(file);
-    });
+  // New uploads go straight to Supabase Storage (never base64 in the JSON
+  // snapshot — that exceeded the hosting payload limit and broke PO saves).
+  const uploadDocument = async (
+    file: File,
+    poId: string,
+    docType: 'placed_resume' | 'offer_letter' | 'agreement'
+  ): Promise<string> => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('poId', poId);
+    form.append('docType', docType);
+    form.append('scopeUserId', currentUser.id);
+    const res = await fetch('/api/po-docs', { method: 'POST', body: form });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.success) {
+      throw new Error(data?.reason || 'Document upload failed. Please retry.');
+    }
+    return String(data.path);
+  };
 
   const checkDuplicate = (): boolean => {
     const dup = findRecentDuplicate(
@@ -247,13 +262,15 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
       const isEdit = mode === 'EDIT' && record;
       const documentVersions = isEdit ? [...record.documentVersions] : [];
       const fileReplacements: Array<{ docType: 'placed_resume' | 'offer_letter' | 'agreement'; fileName: string }> = [];
+      const targetPoId = isEdit ? record.id : `po-${Date.now().toString(36)}`;
 
-      // Archive + replace resume
+      // Archive + replace resume (new files go to Supabase Storage)
       let placedResumeName = isEdit ? record.placedResumeName : '';
       let placedResumeType = isEdit ? record.placedResumeType : '';
       let placedResumeDataUrl = isEdit ? record.placedResumeDataUrl : '';
+      let placedResumePath = isEdit ? record.placedResumePath || '' : '';
       if (resumeFile) {
-        if (isEdit && record.placedResumeDataUrl) {
+        if (isEdit && (record.placedResumeDataUrl || record.placedResumePath)) {
           documentVersions.push({
             docType: 'placed_resume',
             version: documentVersions.filter((v) => v.docType === 'placed_resume').length + 1,
@@ -262,21 +279,24 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
             uploadedAt: nowIso,
             uploadedByName: currentUser.name,
             uploadedByRole: currentUser.role,
-            dataUrl: record.placedResumeDataUrl,
+            dataUrl: record.placedResumeDataUrl || '',
+            path: record.placedResumePath,
           });
         }
-        placedResumeDataUrl = await readFileAsDataUrl(resumeFile);
+        placedResumePath = await uploadDocument(resumeFile, targetPoId, 'placed_resume');
+        placedResumeDataUrl = '';
         placedResumeName = resumeFile.name;
         placedResumeType = resumeFile.type || 'application/octet-stream';
         fileReplacements.push({ docType: 'placed_resume', fileName: resumeFile.name });
       }
 
-      // Archive + replace offer letter
+      // Archive + replace offer letter (new files go to Supabase Storage)
       let offerLetterName = isEdit ? record.offerLetterName : '';
       let offerLetterType = isEdit ? record.offerLetterType : '';
       let offerLetterDataUrl = isEdit ? record.offerLetterDataUrl : '';
+      let offerLetterPath = isEdit ? record.offerLetterPath || '' : '';
       if (offerLetterFile) {
-        if (isEdit && record.offerLetterDataUrl) {
+        if (isEdit && (record.offerLetterDataUrl || record.offerLetterPath)) {
           documentVersions.push({
             docType: 'offer_letter',
             version: documentVersions.filter((v) => v.docType === 'offer_letter').length + 1,
@@ -285,21 +305,24 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
             uploadedAt: nowIso,
             uploadedByName: currentUser.name,
             uploadedByRole: currentUser.role,
-            dataUrl: record.offerLetterDataUrl,
+            dataUrl: record.offerLetterDataUrl || '',
+            path: record.offerLetterPath,
           });
         }
-        offerLetterDataUrl = await readFileAsDataUrl(offerLetterFile);
+        offerLetterPath = await uploadDocument(offerLetterFile, targetPoId, 'offer_letter');
+        offerLetterDataUrl = '';
         offerLetterName = offerLetterFile.name;
         offerLetterType = offerLetterFile.type || 'application/octet-stream';
         fileReplacements.push({ docType: 'offer_letter', fileName: offerLetterFile.name });
       }
 
-      // Archive + replace agreement
+      // Archive + replace agreement (new files go to Supabase Storage)
       let agreementName = isEdit ? record.agreementName || '' : '';
       let agreementType = isEdit ? record.agreementType || '' : '';
       let agreementDataUrl = isEdit ? record.agreementDataUrl || '' : '';
+      let agreementPath = isEdit ? record.agreementPath || '' : '';
       if (agreementFile) {
-        if (isEdit && record.agreementDataUrl) {
+        if (isEdit && (record.agreementDataUrl || record.agreementPath)) {
           documentVersions.push({
             docType: 'agreement',
             version: documentVersions.filter((v) => v.docType === 'agreement').length + 1,
@@ -308,10 +331,12 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
             uploadedAt: nowIso,
             uploadedByName: currentUser.name,
             uploadedByRole: currentUser.role,
-            dataUrl: record.agreementDataUrl,
+            dataUrl: record.agreementDataUrl || '',
+            path: record.agreementPath,
           });
         }
-        agreementDataUrl = await readFileAsDataUrl(agreementFile);
+        agreementPath = await uploadDocument(agreementFile, targetPoId, 'agreement');
+        agreementDataUrl = '';
         agreementName = agreementFile.name;
         agreementType = agreementFile.type || 'application/octet-stream';
         fileReplacements.push({ docType: 'agreement', fileName: agreementFile.name });
@@ -321,7 +346,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
       const draftBase: PoPlacementRecord = isEdit
         ? { ...record }
         : ({
-            id: `po-${Date.now().toString(36)}`,
+            id: targetPoId,
             version: 1,
             marketingManagerId: currentUser.id,
             marketingManagerName: currentUser.name,
@@ -367,6 +392,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
         ['dateOfJoining', dateOfJoining],
         ['contactNumber', contactNumber.trim()],
         ['personalEmail', personalEmail.trim().toLowerCase()],
+        ['salesPerson', salesPerson.trim()],
       ];
 
       const changedFieldKeys: string[] = [];
@@ -421,15 +447,19 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
         dateOfJoining: nextValues[10][1] || undefined,
         contactNumber: nextValues[11][1],
         personalEmail: nextValues[12][1],
+        salesPerson: nextValues[13][1] || undefined,
         placedResumeName,
         placedResumeType,
         placedResumeDataUrl,
+        placedResumePath: placedResumePath || undefined,
         offerLetterName,
         offerLetterType,
         offerLetterDataUrl,
+        offerLetterPath: offerLetterPath || undefined,
         agreementName,
         agreementType,
         agreementDataUrl,
+        agreementPath: agreementPath || undefined,
         documentVersions,
         auditTrail: isEdit ? [...record.auditTrail, ...newAudit] : [
           {
@@ -552,7 +582,7 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
           </div>
 
           {/* Section: People */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Field label="Team Lead (TL)" required error={errors.teamLeadName} icon={<Users className="w-3.5 h-3.5" />} highlight={errors.teamLeadName}>
               <input type="text" value={teamLeadName} onChange={(e) => setTeamLeadName(e.target.value)} placeholder="e.g. Shivam" className={inputCls} />
             </Field>
@@ -561,6 +591,9 @@ export const PoFormModal: React.FC<PoFormModalProps> = ({
             </Field>
             <Field label="Recruiter Name" required error={errors.recruiterName} highlight={errors.recruiterName}>
               <input type="text" value={recruiterName} onChange={(e) => setRecruiterName(e.target.value)} placeholder="Full name" className={inputCls} />
+            </Field>
+            <Field label="Sales Person" error={errors.salesPerson} highlight={errors.salesPerson}>
+              <input type="text" value={salesPerson} onChange={(e) => setSalesPerson(e.target.value)} placeholder="e.g. Vikram Joshi" className={inputCls} />
             </Field>
           </div>
 
