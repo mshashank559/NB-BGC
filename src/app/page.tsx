@@ -406,6 +406,10 @@ export default function DashboardPage() {
   // was already in flight before the mutation began resolves with a snapshot
   // older than the mutation — it must be discarded, not applied.
   const poMutationSeqRef = React.useRef(0);
+  // Records whose cloud save failed stay here so the 3s polling sync never
+  // wipes them from the local view (they are kept on this device until a
+  // later successful save clears the flag).
+  const poUnsavedRef = React.useRef<Map<string, PoPlacementRecord>>(new Map());
   const candidatesMutationSeqRef = React.useRef(0);
 
   // Unified Candidate Mutation & Cloud Persistence Function (Direct, reliable, no auto-save race conditions)
@@ -579,7 +583,18 @@ export default function DashboardPage() {
             scopeUserId: mmUser ? mmUser.id : undefined,
           }),
         });
-        ok = res.ok;
+        const data = await res.json().catch(() => null);
+        ok = res.ok && data?.success !== false;
+        if (!ok) {
+          // Cloud save failed: keep this device's copies out of the sync wipe
+          // and make the failure visible instead of silently losing records.
+          next.forEach((r) => poUnsavedRef.current.set(r.id, r));
+          alert(
+            'Could not save PO records to the cloud. Your changes are kept on this device only — please check your connection and try again.'
+          );
+        } else {
+          poUnsavedRef.current.clear();
+        }
       } catch (e) {
         console.error('Failed to persist PO records:', e);
       }
@@ -610,14 +625,21 @@ export default function DashboardPage() {
           // A mutation began after this fetch started: its snapshot is stale.
           if (poMutationInFlightRef.current > 0 || poMutationSeqRef.current !== seqAtStart) return;
           if (data?.success && Array.isArray(data.poRecords)) {
+            // Re-attach records whose cloud save failed on this device so a
+            // stale server snapshot cannot erase them from the local view.
+            const unsaved = Array.from(poUnsavedRef.current.values()).filter(
+              (u) => !data.poRecords.some((r: PoPlacementRecord) => r.id === u.id)
+            );
+            const merged: PoPlacementRecord[] =
+              unsaved.length > 0 ? [...data.poRecords, ...unsaved] : data.poRecords;
             setPoRecords((prev) => {
               const prevStr = JSON.stringify(prev);
-              const nextStr = JSON.stringify(data.poRecords);
+              const nextStr = JSON.stringify(merged);
               if (prevStr === nextStr) return prev;
               try {
                 localStorage.setItem('nb_bgc_po_records_list', nextStr);
               } catch (e) {}
-              return data.poRecords;
+              return merged;
             });
           }
         })

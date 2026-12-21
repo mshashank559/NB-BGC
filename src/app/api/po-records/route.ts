@@ -54,7 +54,9 @@ async function fetchFromSupabase(): Promise<PoPlacementRecord[] | null> {
 }
 
 // 2. Persist PO records snapshot to Supabase Cloud DB
-async function saveToSupabase(poRecords: PoPlacementRecord[]): Promise<void> {
+// Returns true only when the cloud write actually succeeded — callers must
+// surface failures instead of silently pretending the save worked.
+async function saveToSupabase(poRecords: PoPlacementRecord[]): Promise<boolean> {
   try {
     const payload = JSON.stringify({ poRecords });
 
@@ -116,9 +118,12 @@ async function saveToSupabase(poRecords: PoPlacementRecord[]): Promise<void> {
       }
     } else {
       console.warn('Supabase PO records save returned status:', res.status);
+      return false;
     }
+    return true;
   } catch (err) {
     console.warn('Failed to save PO records to Supabase:', err);
+    return false;
   }
 }
 
@@ -161,11 +166,11 @@ async function getStoredPoRecords(): Promise<PoPlacementRecord[]> {
   return inMemoryPoRecords;
 }
 
-async function saveStoredPoRecords(poRecords: PoPlacementRecord[]): Promise<void> {
+async function saveStoredPoRecords(poRecords: PoPlacementRecord[]): Promise<boolean> {
   inMemoryPoRecords = poRecords;
 
   // 1. Supabase Cloud DB (all devices see updates immediately)
-  await saveToSupabase(poRecords);
+  const cloudOk = await saveToSupabase(poRecords);
 
   // 2. /tmp fallback
   try {
@@ -177,6 +182,8 @@ async function saveStoredPoRecords(poRecords: PoPlacementRecord[]): Promise<void
     await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(PO_FILE, JSON.stringify(poRecords, null, 2), 'utf-8');
   } catch (e) {}
+
+  return cloudOk;
 }
 
 /**
@@ -312,7 +319,15 @@ export async function POST(request: Request) {
       currentRecords = currentRecords.filter((r) => r.id !== body.recordId);
     }
 
-    await saveStoredPoRecords(currentRecords);
+    const cloudOk = await saveStoredPoRecords(currentRecords);
+    if (!cloudOk) {
+      // Tell the client the cloud write failed so it can keep the local copy
+      // and warn the user — never silently drop records on the next sync.
+      return NextResponse.json(
+        { success: false, reason: 'CLOUD_SAVE_FAILED', poRecords: currentRecords },
+        { status: 502 }
+      );
+    }
     return NextResponse.json({ success: true, poRecords: currentRecords });
   } catch (error: any) {
     console.error('Error in POST /api/po-records:', error);
