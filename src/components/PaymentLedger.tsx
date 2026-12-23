@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CandidateRecord,
   PoPlacementRecord,
@@ -15,6 +15,8 @@ import {
   Trash2,
   Paperclip,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   X,
 } from 'lucide-react';
 import { DeleteCandidateModal } from './DeleteCandidateModal';
@@ -71,6 +73,13 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
   const [monthFilter, setMonthFilter] = useState<string>('ALL');
   const [dateFilter, setDateFilter] = useState<string>('');
   const [candidateToDelete, setCandidateToDelete] = useState<CandidateRecord | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Back to page 1 whenever the visible record set changes (filters, month,
+  // date or search), so the user never lands on an empty/out-of-range page.
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [statusFilter, monthFilter, dateFilter, searchQuery, userRole]);
 
   const scopedCandidates = candidates.filter((cand) => {
     if (userRole === 'ACCOUNT_MANAGER') {
@@ -148,6 +157,17 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
       new Date(c.updatedAt || c.submittedAt || c.createdAt || 0).getTime();
     return ts(b) - ts(a);
   });
+
+  // Pagination: 10 records per page over the sorted, filtered list.
+  const PAGE_SIZE = 10;
+  const totalPages = Math.max(1, Math.ceil(sortedCandidates.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedCandidates = sortedCandidates.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+  const pageStart = sortedCandidates.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const pageEnd = Math.min(safePage * PAGE_SIZE, sortedCandidates.length);
 
   // Addition-month dropdown options: every month that actually has records in
   // the system (by creation date), newest first. Month + year are both shown
@@ -336,7 +356,7 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
                 </td>
               </tr>
             ) : (
-              sortedCandidates.map((cand) => {
+              paginatedCandidates.map((cand) => {
                 const installments = cand.paymentPlan?.installments || [];
                 const docEntries = poDocEntries(cand);
 
@@ -987,6 +1007,51 @@ export const PaymentLedger: React.FC<PaymentLedgerProps> = ({
           </tbody>
         </table>
       </div>
+
+      {/* Pagination Controls — 10 records per page */}
+      {sortedCandidates.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 mt-4 px-1">
+          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            Showing <span className="text-slate-800 dark:text-slate-200">{pageStart}–{pageEnd}</span> of{' '}
+            <span className="text-slate-800 dark:text-slate-200">{sortedCandidates.length}</span> records
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+              disabled={safePage === 1}
+              aria-label="Previous page"
+              className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+              <button
+                key={page}
+                type="button"
+                onClick={() => setCurrentPage(page)}
+                aria-label={`Page ${page}`}
+                aria-current={page === safePage ? 'page' : undefined}
+                className={`min-w-[28px] px-2 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${page === safePage
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+              >
+                {page}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+              disabled={safePage === totalPages}
+              aria-label="Next page"
+              className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modern High-End Delete Confirmation Modal */}
       <DeleteCandidateModal
